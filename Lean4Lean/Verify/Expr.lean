@@ -10,6 +10,10 @@ open Lean4Lean
 
 namespace Lean
 
+instance : LawfulBEq FVarId where
+  eq_of_beq := @fun ⟨a⟩ ⟨b⟩ h => by cases LawfulBEq.eq_of_beq (α := Name) h; rfl
+  rfl := BEq.rfl (α := Name)
+
 instance : LawfulBEq MVarId where
   eq_of_beq := @fun ⟨a⟩ ⟨b⟩ h => by cases LawfulBEq.eq_of_beq (α := Name) h; rfl
   rfl := BEq.rfl (α := Name)
@@ -1148,29 +1152,13 @@ theorem abstract1_lower {e : Expr} (h : e.hasLooseBVar' k₁ = false) (hk : k₁
     split <;> simp [lowerLooseBVars', -right_eq_ite_iff]
     rw [ite_eq_right (by omega)]
 
-theorem lastRevIdx?_eq_none_of_not_mem {v : FVarId} : ∀ {xs : List FVarId}, v ∉ xs →
-    lastRevIdx? v xs = none
-  | [], _ => rfl
-  | a :: as, h => by
-    simp only [List.mem_cons, not_or] at h
-    simp [lastRevIdx?, lastRevIdx?_eq_none_of_not_mem h.2, Ne.symm h.1]
-
-theorem lastRevIdx?_eq_none_iff {v : FVarId} : ∀ {xs : List FVarId},
-    lastRevIdx? v xs = none ↔ v ∉ xs
-  | [] => by simp [lastRevIdx?]
-  | a :: as => by
-    simp only [lastRevIdx?, List.mem_cons, not_or]
-    constructor
-    · intro h
-      split at h
-      · cases h
-      · rename_i hnone
-        have := lastRevIdx?_eq_none_iff.1 hnone
-        refine ⟨fun hv => ?_, this⟩
-        subst hv; simp at h
-    · rintro ⟨hv, has⟩
-      rw [lastRevIdx?_eq_none_of_not_mem has]
-      simp [Ne.symm hv]
+theorem _root_.List.idxOf?_reverse_cons [BEq α] {a v : α} {xs : List α} :
+    (a :: xs).reverse.idxOf? v =
+      match xs.reverse.idxOf? v with
+      | some r => some r
+      | none => if a == v then some xs.length else none := by
+  simp only [List.reverse_cons, List.idxOf?, List.findIdx?_append, List.findIdx?_singleton]
+  cases List.findIdx? (· == v) xs.reverse <;> simp
 
 theorem abstractList_bvar_lt (xs : List FVarId) (h : i < k) :
     abstractList (.bvar i) xs k = .bvar i := by
@@ -1188,17 +1176,18 @@ theorem abstractList_bvar_ge (xs : List FVarId) (h : k ≤ i) :
 
 theorem abstractList_fvar (xs : List FVarId) (hnd : xs.Nodup) (v : FVarId) (k : Nat) :
     abstractList (.fvar v) xs k =
-      match lastRevIdx? v xs with
+      match xs.reverse.idxOf? v with
       | some r => .bvar (k + r)
       | none => .fvar v := by
   induction xs with
   | nil => rfl
   | cons a as ih =>
     simp only [List.nodup_cons] at hnd
-    simp only [abstractList, abstract1, lastRevIdx?]
+    simp only [abstractList, abstract1, List.idxOf?_reverse_cons]
     by_cases hv : a = v
     · subst hv
-      simp only [beq_self_eq_true, ite_true, lastRevIdx?_eq_none_of_not_mem hnd.1]
+      have : as.reverse.idxOf? a = none := by simpa using hnd.1
+      simp only [beq_self_eq_true, ite_true, this]
       rw [abstractList_bvar_ge _ (Nat.le_refl _)]
     · have hne : (a == v) = false := by simpa using hv
       simp only [hne, Bool.false_eq_true, ite_false]
@@ -1241,7 +1230,7 @@ theorem abstractN_eq_abstractList {xs : List FVarId} (hnd : xs.Nodup) :
     rw [abstractN, abstractList_bvar_lt _ (by omega)]
   | .fvar v, k, _ => by
     rw [abstractN, abstractList_fvar _ hnd]
-    generalize lastRevIdx? v xs = r
+    generalize xs.reverse.idxOf? v = r
     cases r <;> rfl
   | .mdata m e, k, h => by
     rw [abstractN, abstractList_mdata, abstractN_eq_abstractList hnd e k h]
@@ -1285,14 +1274,14 @@ theorem abstractN_cons : ∀ (e : Expr) (d : Nat),
     abstractN (a :: xs) e d = abstractN [a] (abstractN xs e d) (d + xs.length)
   | .bvar _, _ => rfl
   | .fvar v, d => by
-    simp only [abstractN, lastRevIdx?]
-    cases hr : lastRevIdx? v xs with
+    simp only [abstractN, List.idxOf?_reverse_cons]
+    cases hr : xs.reverse.idxOf? v with
     | some r => simp [abstractN]
     | none =>
       by_cases hv : a = v
-      · subst hv; simp [abstractN, lastRevIdx?]
+      · subst hv; simp [abstractN]
       · have : (a == v) = false := by simpa using hv
-        simp [abstractN, lastRevIdx?, this]
+        simp [abstractN, this]
   | .mdata _ e, d => by simp [abstractN, abstractN_cons e d]
   | .proj _ _ e, d => by simp [abstractN, abstractN_cons e d]
   | .app f a', d => by simp [abstractN, abstractN_cons f d, abstractN_cons a' d]
@@ -1307,7 +1296,7 @@ theorem abstractN_cons : ∀ (e : Expr) (d : Nat),
 
 theorem abstractN_nil : ∀ (e : Expr) (d : Nat), abstractN [] e d = e
   | .bvar _, _ => rfl
-  | .fvar v, d => by simp [abstractN, lastRevIdx?]
+  | .fvar v, d => by simp [abstractN]
   | .mdata _ e, d => by simp [abstractN, abstractN_nil e d]
   | .proj _ _ e, d => by simp [abstractN, abstractN_nil e d]
   | .app f a', d => by simp [abstractN, abstractN_nil f d, abstractN_nil a' d]
@@ -1357,7 +1346,7 @@ theorem abstractN_lower (xs : List FVarId) : ∀ (e : Expr) (d : Nat), e.hasLoos
     simp [abstractN, lowerLooseBVars']
   | fvar v =>
     intro d k hk h
-    cases hr : lastRevIdx? v xs with
+    cases hr : xs.reverse.idxOf? v with
     | some r =>
       have h1 : ¬ (k + 1 < 1) := by omega
       have h2 : ¬ (d + 1 + r < k + 1) := by omega

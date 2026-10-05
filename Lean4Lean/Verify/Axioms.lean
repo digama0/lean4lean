@@ -527,18 +527,6 @@ def eqv' : (e1 e2 : Expr) → (strict : Bool := false) → Bool
 /-- This could be an `@[implemented_by]` -/
 @[simp] axiom equal_eq (e1 e2 : Expr) : e1.equal e2 = e1.eqv' e2 (strict := true)
 
-instance : LawfulBEq FVarId where
-  eq_of_beq := @fun ⟨a⟩ ⟨b⟩ h => by cases LawfulBEq.eq_of_beq (α := Name) h; rfl
-  rfl := BEq.rfl (α := Name)
-
-/-- Distance from the end of `xs` of the last occurrence of `v` (`0` for the last element). -/
-def lastRevIdx? (v : FVarId) : List FVarId → Option Nat
-  | [] => none
-  | a :: as =>
-    match lastRevIdx? v as with
-    | some r => some r
-    | none => if a == v then some as.length else none
-
 /-- Simultaneous abstraction of a list of free variables, the model of Lean's `Expr.abstract`
 (C++ `abstract`): under `d` binders, `xs[i]` becomes `bvar (d + xs.length - 1 - i)`; when a
 variable occurs more than once the last occurrence wins; and loose bound variables are left
@@ -547,7 +535,7 @@ with no loose bound variables at or above the cutoff (`abstractN_eq_abstractList
 def abstractN (xs : List FVarId) : Expr → (k :_:= 0) → Expr
   | e@(.bvar _), _ => e
   | e@(.fvar v), d =>
-    match lastRevIdx? v xs with
+    match xs.reverse.idxOf? v with
     | some r => .bvar (d + r)
     | none => e
   | .mdata m e, d => .mdata m (abstractN xs e d)
