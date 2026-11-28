@@ -870,15 +870,15 @@ def isDefEqCore' (t s : Expr) : RecM Bool := do
   if (!t.hasFVar || (← readThe Context).eagerReduce) && s.isConstOf ``true then
     if (← whnf t).isConstOf ``true then return true
 
+  let r ← isDefEqProofIrrel t s
+  if r != .undef then return r == .true
+
   let tn ← whnfCore t (cheapProj := true)
   let sn ← whnfCore s (cheapProj := true)
 
   if !(ptrEqExpr tn t && ptrEqExpr sn s) then
     let r ← quickIsDefEq tn sn
     if r != .undef then return r == .true
-
-  let r ← isDefEqProofIrrel tn sn
-  if r != .undef then return r == .true
 
   match ← lazyDeltaReduction tn sn with
   | .continue .. => unreachable!

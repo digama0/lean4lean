@@ -542,6 +542,9 @@ theorem isDefEqCore'.WF {c : VContext} {s : VState}
     simp at b3 c3; subst b3 c3; simp at b2 c2; subst b2 c2
     exact a2.symm
   intro; unfold F1
+  refine (isDefEqProofIrrel.WF he₁ he₂).bind fun _ _ _ h => ?_
+  split
+  · exact .pure fun hb => h (by simpa using hb)
   refine (whnfCore.WF he₁).bind fun _ _ _ ⟨_, e₁', a1, a2⟩ => ?_
   refine (whnfCore.WF he₂).bind fun _ _ _ ⟨_, e₂', b1, b2⟩ => ?_
   extract_lets F2
@@ -553,9 +556,6 @@ theorem isDefEqCore'.WF {c : VContext} {s : VState}
     split <;> [skip; exact this]
     exact .pure fun hb => h (by simpa using hb)
   intro; unfold F2
-  refine (isDefEqProofIrrel.WF a1 b1).bind fun _ _ _ h => ?_
-  split
-  · exact .pure fun hb => h (by simpa using hb)
   refine (lazyDeltaReduction.loop.WF a1 b1).readThe.bind fun _ _ _ h => ?_; split
   · cases h.1
   · exact .pure fun _ => h
