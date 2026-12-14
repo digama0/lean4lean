@@ -992,14 +992,14 @@ theorem unfoldNatWellFounded.WF' {c : VContext} {m₀ : MLCtx} [c.MLCWF m₀] {s
     have hfvs : fvs = ⟨List.map Expr.fvar (m'.fvarRevList n hn).reverse⟩ := by
       have := congrArg List.reverse harr; simp at this
       exact Array.toList_inj.1 (by simpa using this)
-    have hFclosed : Closed F := m'.noBV ▸ hFF.closed
-    have hndFvs : ((m'.fvarRevList n hn).reverse).Nodup :=
-      List.nodup_reverse.2 (‹c.MLCWF m'›.wf.fvarRevList_nodup n hn)
+    have habs := Expr.abstract_eq_of_closed
+      (List.nodup_reverse.2 (‹c.MLCWF m'›.wf.fvarRevList_nodup n hn))
+      (m'.noBV ▸ hFF.closed : Closed F).looseBVarRange_zero
     have hFlb : (F.abstractList (m'.fvarRevList n hn).reverse).looseBVarRange' = 0 := by
-      simp only [Fa, hfvs, Expr.abstract_eq_of_closed _ _ hndFvs hFclosed.looseBVarRange_zero] at hF
+      simp only [Fa, hfvs, habs] at hF
       simpa [Expr.hasLooseBVars] using hF
     have hFaF : Fa = F := by
-      simp only [Fa, hfvs, Expr.abstract_eq_of_closed _ _ hndFvs hFclosed.looseBVarRange_zero]
+      simp only [Fa, hfvs, habs]
       exact Expr.abstractList_eq_self (Nat.le_of_eq hFlb)
     obtain ⟨Fv, hFaS⟩ : ∃ Fv, (c.withMLC m').TrExprS Fa Fv := ⟨_, hFaF ▸ hFF⟩
     -- and the same guard read on the variables rather than the term: `F` mentions none of the

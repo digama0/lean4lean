@@ -909,12 +909,9 @@ theorem lambdaTelescope.loop.WF {c : VContext} {α} {k : Array Expr → Expr →
     {As} (hinv : lambdaTelescope.Inv c m₀ m arr n hn As e₀' e')
     (hs : s₀ ≤ s) (he : (c.withMLC m).TrExprS (Expr.instantiateList e arr.toList.reverse) e') :
     (lambdaTelescope.loop k arr e).WF (c.withMLC m) s Q := by
-  have harrc : ∀ a ∈ arr, a.looseBVarRange' = 0 := by
-    intro a ha
+  have harrc a (ha : a ∈ arr) : a.looseBVarRange' = 0 := by
     have : a ∈ arr.toList.reverse := by simpa using ha
-    rw [harr] at this
-    obtain ⟨_, _, rfl⟩ := List.mem_map.1 this
-    rfl
+    obtain ⟨_, _, rfl⟩ := List.mem_map.1 (harr ▸ this); rfl
   unfold lambdaTelescope.loop; split
   · rename_i body _
     revert hinv

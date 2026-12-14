@@ -58,8 +58,7 @@ theorem mkBinding_eq :
     simp +contextual only [Nat.le_of_lt, List.take_append_of_le_length,
       List.getElem?_append_left, mkBindingList.go, ih]; simp
 
-theorem mkBindingList1_abstract {xs : List FVarId}
-    (hx : lctx.find? x = some decl) :
+theorem mkBindingList1_abstract {xs : List FVarId} (hx : lctx.find? x = some decl) :
     (mkBindingList1 isLambda lctx xs x b).abstractN [a] xs.length =
     mkBindingList1 isLambda lctx (a :: xs) x (b.abstractN [a] (xs.length + 1)) := by
   simp [mkBindingList1, hx]; cases decl with simp
@@ -68,8 +67,7 @@ theorem mkBindingList1_abstract {xs : List FVarId}
     rw [Expr.abstractN_hasLooseBVar_zero]
     split
     · simp [Expr.abstractN, Expr.abstractN_cons (xs := xs)]
-    · rename_i h; simp at h
-      rw [Expr.abstractN_lower _ _ _ h]
+    · rename_i h; simp at h; rw [Expr.abstractN_lower h]
 
 theorem mkBindingList_core_cons {xs : List FVarId} {b : Expr}
     (hx : ∀ x ∈ xs, ∃ decl, lctx.find? x = some decl) (nd : (a :: xs).Nodup) :
@@ -95,8 +93,7 @@ theorem mkBindingList_cons
     mkBindingList isLambda lctx (a :: xs) b =
     mkBindingList1 isLambda lctx [] a ((mkBindingList isLambda lctx xs b).abstractN [a]) := by
   simp only [mkBindingList]
-  rw [Expr.abstractN_cons, Nat.zero_add,
-    mkBindingList_core_cons hx nd]
+  rw [Expr.abstractN_cons, Nat.zero_add, mkBindingList_core_cons hx nd]
 
 theorem mkBindingList_eq_fold
     (hx : ∀ x ∈ xs, ∃ decl, lctx.find? x = some decl) (nd : xs.Nodup) :
@@ -116,7 +113,6 @@ theorem mkBindingList_congr
   generalize b.abstractN _ = b
   induction xs generalizing b <;> simp_all [mkBindingList.go]
   simp [mkBindingList1_congr H.1]
-
 
 inductive WF : LocalContext → Prop
   | nil : WF ⟨.empty, .empty, .empty⟩

@@ -968,47 +968,46 @@ theorem instantiateList_instantiate1_comm (h : a.looseBVarRange' = 0) :
   congr 1; refine (instantiate1'_instantiate1' (j := 0) ..).trans ?_
   rw [liftLooseBVars_eq_self (by simp [h])]
 
-theorem instantiateList_mdata : instantiateList (.mdata m e) as k = .mdata m (instantiateList e as k) := by
+theorem instantiateList_mdata :
+    instantiateList (.mdata m e) as k = .mdata m (instantiateList e as k) := by
   induction as generalizing e <;> simp [instantiate1', *]
 
-theorem instantiateList_proj : instantiateList (.proj s i e) as k = .proj s i (instantiateList e as k) := by
+theorem instantiateList_proj :
+    instantiateList (.proj s i e) as k = .proj s i (instantiateList e as k) := by
   induction as generalizing e <;> simp [instantiate1', *]
 
 theorem instantiateList_bvar (h : ∀ a ∈ subst, a.looseBVarRange' = 0) :
-    ∀ (i k : Nat), instantiateList (.bvar i) subst k = instantiateN subst (.bvar i) k := by
-  induction subst with
-  | nil => intro i k; simp [instantiateN]
-  | cons a as ih =>
-    intro i k
-    simp only [List.mem_cons, forall_eq_or_imp] at h
-    simp only [instantiateList, instantiate1']
-    split
-    · rename_i hik
-      rw [ih h.2]; simp [instantiateN, hik]
-    · split
-      · subst i
-        rw [liftLooseBVars_eq_self (by omega), instantiateList'_eq_self (by omega)]
-        simp only [instantiateN, Nat.lt_irrefl, ↓reduceIte, Nat.sub_self, List.getElem?_cons_zero]
-        exact (liftLooseBVars_eq_self (by omega)).symm
-      · rename_i h1 h2
-        have h1' : ¬ i - 1 < k := by omega
-        rw [ih h.2]
-        simp only [instantiateN, ite_eq_right h1', ite_eq_right h1, List.length_cons]
-        rw [show i - k = (i - 1 - k) + 1 by omega, List.getElem?_cons_succ]
-        cases as[i - 1 - k]? with
-        | some b => rfl
-        | none =>
-          show Expr.bvar (i - 1 - as.length) = Expr.bvar (i - (as.length + 1))
-          congr 1; omega
+    instantiateList (.bvar i) subst k = instantiateN subst (.bvar i) k := by
+  induction subst generalizing i k with | nil => simp [instantiateN] | cons a as ih
+  simp only [List.mem_cons, forall_eq_or_imp] at h
+  simp only [instantiateList, instantiate1']
+  split
+  · rename_i hik
+    rw [ih h.2]; simp [instantiateN, hik]
+  split
+  · subst i
+    rw [liftLooseBVars_eq_self (by omega), instantiateList'_eq_self (by omega)]
+    simp only [instantiateN, Nat.lt_irrefl, ↓reduceIte, Nat.sub_self, List.getElem?_cons_zero]
+    exact (liftLooseBVars_eq_self (by omega)).symm
+  rename_i h1 _
+  have h1' : ¬ i - 1 < k := by omega
+  rw [ih h.2]
+  simp only [instantiateN, ite_eq_right h1', ite_eq_right h1, List.length_cons]
+  rw [show i - k = (i - 1 - k) + 1 by omega, List.getElem?_cons_succ]
+  cases as[i - 1 - k]? with | some => rfl | none
+  show Expr.bvar (i - 1 - as.length) = Expr.bvar (i - (as.length + 1))
+  congr 1; omega
 
 /-- On substitutions whose entries have no loose bound variables, simultaneous instantiation
 agrees with the sequential model. -/
 theorem instantiateN_eq_instantiateList (h : ∀ a ∈ subst, a.looseBVarRange' = 0) :
     ∀ (e : Expr) (k : Nat), instantiateN subst e k = instantiateList e subst k
-  | .bvar i, k => (instantiateList_bvar h i k).symm
-  | .fvar _, k => by rw [instantiateN, instantiateList'_eq_self (by simp [looseBVarRange'])]
-  | .mdata _ e, k => by rw [instantiateN, instantiateList_mdata, instantiateN_eq_instantiateList h e k]
-  | .proj _ _ e, k => by rw [instantiateN, instantiateList_proj, instantiateN_eq_instantiateList h e k]
+  | .bvar _, _ => (instantiateList_bvar h).symm
+  | .fvar _, _ => by rw [instantiateN, instantiateList'_eq_self (by simp [looseBVarRange'])]
+  | .mdata _ e, k => by
+    rw [instantiateN, instantiateList_mdata, instantiateN_eq_instantiateList h e k]
+  | .proj _ _ e, k => by
+    rw [instantiateN, instantiateList_proj, instantiateN_eq_instantiateList h e k]
   | .app f a, k => by
     rw [instantiateN, instantiateList_app, instantiateN_eq_instantiateList h f k,
       instantiateN_eq_instantiateList h a k]
@@ -1021,20 +1020,20 @@ theorem instantiateN_eq_instantiateList (h : ∀ a ∈ subst, a.looseBVarRange' 
   | .letE _ t v b _, k => by
     rw [instantiateN, instantiateList_letE, instantiateN_eq_instantiateList h t k,
       instantiateN_eq_instantiateList h v k, instantiateN_eq_instantiateList h b (k+1)]
-  | .const .., k | .sort _, k | .mvar _, k | .lit _, k => by
+  | .const .., _ | .sort _, _ | .mvar _, _ | .lit _, _ => by
     rw [instantiateN, instantiateList'_eq_self (by simp [looseBVarRange'])]
 
 /-- Lean's `instantiate` agrees with the sequential model on substitutions without loose bound
 variables. -/
-theorem instantiate_eq_of_closed (e : Expr) (subst : Array Expr)
+theorem instantiate_eq_of_closed {e : Expr} {subst : Array Expr}
     (h : ∀ a ∈ subst, a.looseBVarRange' = 0) :
-    e.instantiate subst = e.instantiateList subst.toList := by
-  rw [instantiateN_eq]; exact instantiateN_eq_instantiateList (by simpa using h) e 0
+    e.instantiate subst = e.instantiateList subst.toList :=
+  (instantiateN_eq ..).trans <| instantiateN_eq_instantiateList (by simpa using h) e 0
 
-theorem instantiateRev_eq_instantiateList {e : Expr} {subst : Array Expr}
+theorem instantiateRev_eq_instantiateList {subst : Array Expr}
     (h : ∀ a ∈ subst, a.looseBVarRange' = 0) :
     instantiateRev e subst = instantiateList e subst.toList.reverse := by
-  rw [instantiateRev_eq, instantiate_eq_of_closed _ _ (by simpa using h)]; simp
+  rw [instantiateRev_eq, instantiate_eq_of_closed (by simpa using h)]; simp
 
 theorem abstractList_eq_foldl {e : Expr} {as k} :
     abstractList e as k = List.foldl (fun e a => abstract1 a e k) e as := by
@@ -1158,47 +1157,37 @@ theorem _root_.List.idxOf?_reverse_cons [BEq α] {a v : α} {xs : List α} :
       | some r => some r
       | none => if a == v then some xs.length else none := by
   simp only [List.reverse_cons, List.idxOf?, List.findIdx?_append, List.findIdx?_singleton]
-  cases List.findIdx? (· == v) xs.reverse <;> simp
+  cases xs.reverse.findIdx? (· == v) <;> simp
 
-theorem abstractList_bvar_lt (xs : List FVarId) (h : i < k) :
-    abstractList (.bvar i) xs k = .bvar i := by
-  induction xs with
-  | nil => rfl
-  | cons a as ih => simp [abstractList, abstract1, h, ih]
+theorem abstractList_bvar_lt (h : i < k) : abstractList (.bvar i) xs k = .bvar i := by
+  induction xs with | nil => rfl | cons _ _ ih => simp [abstractList, abstract1, h, ih]
 
-theorem abstractList_bvar_ge (xs : List FVarId) (h : k ≤ i) :
-    abstractList (.bvar i) xs k = .bvar (i + xs.length) := by
-  induction xs generalizing i with
-  | nil => rfl
-  | cons a as ih =>
-    simp only [abstractList, abstract1, ite_eq_right (by omega : ¬ i < k)]
-    rw [ih (by omega)]; simp; omega
+theorem abstractList_bvar_ge (h : k ≤ i) : abstractList (.bvar i) xs k = .bvar (i + xs.length) := by
+  induction xs generalizing i with | nil => rfl | cons _ _ ih
+  simp only [abstractList, abstract1, ite_eq_right (by omega : ¬ i < k)]
+  rw [ih (by omega)]; simp; omega
 
-theorem abstractList_fvar (xs : List FVarId) (hnd : xs.Nodup) (v : FVarId) (k : Nat) :
+theorem abstractList_fvar {xs : List FVarId} (hnd : xs.Nodup) :
     abstractList (.fvar v) xs k =
       match xs.reverse.idxOf? v with
       | some r => .bvar (k + r)
       | none => .fvar v := by
-  induction xs with
-  | nil => rfl
-  | cons a as ih =>
-    simp only [List.nodup_cons] at hnd
-    simp only [abstractList, abstract1, List.idxOf?_reverse_cons]
-    by_cases hv : a = v
-    · subst hv
-      have : as.reverse.idxOf? a = none := by simpa using hnd.1
-      simp only [beq_self_eq_true, ite_true, this]
-      rw [abstractList_bvar_ge _ (Nat.le_refl _)]
-    · have hne : (a == v) = false := by simpa using hv
-      simp only [hne, Bool.false_eq_true, ite_false]
-      rw [ih hnd.2]
-      split <;> simp_all
+  induction xs with | nil => rfl | cons a as ih
+  simp only [List.nodup_cons] at hnd
+  simp only [abstractList, abstract1, List.idxOf?_reverse_cons]
+  by_cases hv : a = v
+  · subst hv
+    have : as.reverse.idxOf? a = none := by simpa using hnd.1
+    simp only [beq_self_eq_true, ite_true, this]
+    rw [abstractList_bvar_ge (Nat.le_refl _)]
+  have hne : (a == v) = false := by simpa using hv
+  simp only [hne, Bool.false_eq_true, ite_false]
+  rw [ih hnd.2]
+  split <;> simp_all
 
-theorem abstractList_mdata :
-    abstractList (.mdata m e) xs k = .mdata m (abstractList e xs k) := by
+theorem abstractList_mdata : abstractList (.mdata m e) xs k = .mdata m (abstractList e xs k) := by
   induction xs generalizing e <;> simp_all [abstractList, abstract1]
-theorem abstractList_proj :
-    abstractList (.proj s i e) xs k = .proj s i (abstractList e xs k) := by
+theorem abstractList_proj : abstractList (.proj s i e) xs k = .proj s i (abstractList e xs k) := by
   induction xs generalizing e <;> simp_all [abstractList, abstract1]
 theorem abstractList_app :
     abstractList (.app f a) xs k = .app (abstractList f xs k) (abstractList a xs k) := by
@@ -1225,47 +1214,41 @@ theorem abstractList_lit : abstractList (.lit l) xs k = .lit l := by
 a duplicate-free list agrees with the sequential model. -/
 theorem abstractN_eq_abstractList {xs : List FVarId} (hnd : xs.Nodup) :
     ∀ (e : Expr) (k : Nat), e.looseBVarRange' ≤ k → abstractN xs e k = abstractList e xs k
-  | .bvar i, k, h => by
+  | .bvar _, _, h => by
     simp only [looseBVarRange'] at h
-    rw [abstractN, abstractList_bvar_lt _ (by omega)]
-  | .fvar v, k, _ => by
-    rw [abstractN, abstractList_fvar _ hnd]
-    generalize xs.reverse.idxOf? v = r
-    cases r <;> rfl
-  | .mdata m e, k, h => by
-    rw [abstractN, abstractList_mdata, abstractN_eq_abstractList hnd e k h]
-  | .proj s i e, k, h => by
-    rw [abstractN, abstractList_proj, abstractN_eq_abstractList hnd e k h]
+    rw [abstractN, abstractList_bvar_lt (by omega)]
+  | .fvar v, _, _ => by rw [abstractN, abstractList_fvar hnd]; cases xs.reverse.idxOf? v <;> rfl
+  | .mdata _ e, k, h => by rw [abstractN, abstractList_mdata, abstractN_eq_abstractList hnd e k h]
+  | .proj _ _ e, k, h => by rw [abstractN, abstractList_proj, abstractN_eq_abstractList hnd e k h]
   | .app f a, k, h => by
     simp only [looseBVarRange', Nat.max_le] at h
     rw [abstractN, abstractList_app, abstractN_eq_abstractList hnd f k h.1,
       abstractN_eq_abstractList hnd a k h.2]
-  | .lam n t b bi, k, h => by
+  | .lam _ t b _, k, h => by
     simp only [looseBVarRange', Nat.max_le] at h
     rw [abstractN, abstractList_lam, abstractN_eq_abstractList hnd t k h.1,
       abstractN_eq_abstractList hnd b (k+1) (by omega)]
-  | .forallE n t b bi, k, h => by
+  | .forallE _ t b _, k, h => by
     simp only [looseBVarRange', Nat.max_le] at h
     rw [abstractN, abstractList_forallE, abstractN_eq_abstractList hnd t k h.1,
       abstractN_eq_abstractList hnd b (k+1) (by omega)]
-  | .letE n t v b bi, k, h => by
+  | .letE _ t v b _, k, h => by
     simp only [looseBVarRange', Nat.max_le] at h
     rw [abstractN, abstractList_letE, abstractN_eq_abstractList hnd t k h.1.1,
       abstractN_eq_abstractList hnd v k h.1.2, abstractN_eq_abstractList hnd b (k+1) (by omega)]
-  | .const c ls, k, _ => by rw [abstractN, abstractList_const]
-  | .sort u, k, _ => by rw [abstractN, abstractList_sort]
-  | .mvar m, k, _ => by rw [abstractN, abstractList_mvar]
-  | .lit l, k, _ => by rw [abstractN, abstractList_lit]
+  | .const .., _, _ => by rw [abstractN, abstractList_const]
+  | .sort _, _, _ => by rw [abstractN, abstractList_sort]
+  | .mvar _, _, _ => by rw [abstractN, abstractList_mvar]
+  | .lit _, _, _ => by rw [abstractN, abstractList_lit]
 
 /-- Lean's `abstract` agrees with the sequential model on locally closed expressions and
 duplicate-free variable lists. -/
-theorem abstract_eq_of_closed (e : Expr) (xs : List FVarId) (hnd : xs.Nodup)
-    (h : e.looseBVarRange' = 0) : e.abstract ⟨xs.map .fvar⟩ = e.abstractList xs := by
-  rw [abstractN_eq]; exact abstractN_eq_abstractList hnd e 0 (by omega)
+theorem abstract_eq_of_closed {e : Expr} {xs : List FVarId} (hnd : xs.Nodup)
+    (h : e.looseBVarRange' = 0) : e.abstract ⟨xs.map .fvar⟩ = e.abstractList xs :=
+  (abstractN_eq ..).trans <| abstractN_eq_abstractList hnd e 0 (by omega)
 
 /-- Abstracting a single variable from a locally closed expression. -/
-theorem abstractN_singleton (h : e.looseBVarRange' ≤ k) :
-    abstractN [a] e k = abstract1 a e k :=
+theorem abstractN_singleton (h : e.looseBVarRange' ≤ k) : abstractN [a] e k = abstract1 a e k :=
   abstractN_eq_abstractList (by simp) e k h
 
 /-- Abstracting one more variable, placed outermost, is a later abstraction at the binder
@@ -1273,15 +1256,12 @@ depth of the inner variables. -/
 theorem abstractN_cons : ∀ (e : Expr) (d : Nat),
     abstractN (a :: xs) e d = abstractN [a] (abstractN xs e d) (d + xs.length)
   | .bvar _, _ => rfl
-  | .fvar v, d => by
+  | .fvar v, _ => by
     simp only [abstractN, List.idxOf?_reverse_cons]
-    cases hr : xs.reverse.idxOf? v with
-    | some r => simp [abstractN]
-    | none =>
-      by_cases hv : a = v
-      · subst hv; simp [abstractN]
-      · have : (a == v) = false := by simpa using hv
-        simp [abstractN, this]
+    cases xs.reverse.idxOf? v with | some => simp [abstractN] | none
+    by_cases hv : a = v
+    · subst hv; simp [abstractN]
+    simp [abstractN, hv]
   | .mdata _ e, d => by simp [abstractN, abstractN_cons e d]
   | .proj _ _ e, d => by simp [abstractN, abstractN_cons e d]
   | .app f a', d => by simp [abstractN, abstractN_cons f d, abstractN_cons a' d]
@@ -1296,7 +1276,7 @@ theorem abstractN_cons : ∀ (e : Expr) (d : Nat),
 
 theorem abstractN_nil : ∀ (e : Expr) (d : Nat), abstractN [] e d = e
   | .bvar _, _ => rfl
-  | .fvar v, d => by simp [abstractN]
+  | .fvar _, _ => by simp [abstractN]
   | .mdata _ e, d => by simp [abstractN, abstractN_nil e d]
   | .proj _ _ e, d => by simp [abstractN, abstractN_nil e d]
   | .app f a', d => by simp [abstractN, abstractN_nil f d, abstractN_nil a' d]
@@ -1307,68 +1287,48 @@ theorem abstractN_nil : ∀ (e : Expr) (d : Nat), abstractN [] e d = e
   | .const .., _ | .sort _, _ | .mvar _, _ | .lit _, _ => rfl
 
 /-- Abstraction at depth `d + 1` never creates or removes an occurrence of `bvar 0`. -/
-theorem abstractN_hasLooseBVar_zero (xs : List FVarId) : ∀ (e : Expr) (d : Nat),
+theorem abstractN_hasLooseBVar_zero :
     (abstractN xs e (d + 1)).hasLooseBVar' 0 = e.hasLooseBVar' 0 := by
-  suffices ∀ (e : Expr) (d i : Nat), i < d →
-      (abstractN xs e d).hasLooseBVar' i = e.hasLooseBVar' i from
-    fun e d => this e (d + 1) 0 (by omega)
-  intro e
-  induction e with
-  | bvar _ => intros; rfl
-  | fvar v =>
-    intro d i hi
-    simp only [abstractN]
-    split <;> simp [hasLooseBVar']; omega
-  | mdata _ e ih | proj _ _ e ih => intro d i hi; simp [abstractN, hasLooseBVar', ih d i hi]
-  | app f a ihf iha => intro d i hi; simp [abstractN, hasLooseBVar', ihf d i hi, iha d i hi]
-  | lam _ t b _ iht ihb | forallE _ t b _ iht ihb =>
-    intro d i hi; simp [abstractN, hasLooseBVar', iht d i hi, ihb (d+1) (i+1) (by omega)]
-  | letE _ t v b _ iht ihv ihb =>
-    intro d i hi
-    simp [abstractN, hasLooseBVar', iht d i hi, ihv d i hi, ihb (d+1) (i+1) (by omega)]
-  | const _ _ => intros; rfl
-  | sort _ => intros; rfl
-  | mvar _ => intros; rfl
-  | lit _ => intros; rfl
+  suffices ∀ {d i}, i < d → (abstractN xs e d).hasLooseBVar' i = e.hasLooseBVar' i from
+    this (Nat.zero_lt_succ _)
+  intro d i hi
+  induction e generalizing d i with
+  | bvar | const | sort | mvar | lit => rfl
+  | fvar => simp only [abstractN]; split <;> simp [hasLooseBVar']; omega
+  | mdata _ _ ih | proj _ _ _ ih => simp [abstractN, hasLooseBVar', ih hi]
+  | app _ _ ihf iha => simp [abstractN, hasLooseBVar', ihf hi, iha hi]
+  | lam _ _ _ _ iht ihb | forallE _ _ _ _ iht ihb =>
+    simp [abstractN, hasLooseBVar', iht hi, ihb (Nat.succ_lt_succ hi)]
+  | letE _ _ _ _ _ iht ihv ihb =>
+    simp [abstractN, hasLooseBVar', iht hi, ihv hi, ihb (Nat.succ_lt_succ hi)]
 
 /-- Lowering an unused innermost variable commutes with later abstraction. -/
-theorem abstractN_lower (xs : List FVarId) : ∀ (e : Expr) (d : Nat), e.hasLooseBVar' 0 = false →
+theorem abstractN_lower {e : Expr} (h : e.hasLooseBVar' 0 = false) :
     abstractN xs (e.lowerLooseBVars' 1 1) d = (abstractN xs e (d + 1)).lowerLooseBVars' 1 1 := by
-  suffices ∀ (e : Expr) (d k : Nat), k ≤ d → e.hasLooseBVar' k = false →
+  suffices ∀ {d k}, k ≤ d → e.hasLooseBVar' k = false →
       abstractN xs (e.lowerLooseBVars' (k + 1) 1) d =
         (abstractN xs e (d + 1)).lowerLooseBVars' (k + 1) 1 from
-    fun e d h => this e d 0 (Nat.zero_le _) h
-  intro e
-  induction e with
-  | bvar i =>
-    intro d k hk h
-    simp [hasLooseBVar'] at h
-    simp [abstractN, lowerLooseBVars']
+    this (Nat.zero_le _) h
+  clear h; intro d k hk h
+  induction e generalizing d k with
+  | bvar | const | sort | mvar | lit => simp [abstractN, lowerLooseBVars']
   | fvar v =>
-    intro d k hk h
-    cases hr : xs.reverse.idxOf? v with
-    | some r =>
-      have h1 : ¬ (k + 1 < 1) := by omega
-      have h2 : ¬ (d + 1 + r < k + 1) := by omega
-      simp only [abstractN, hr, lowerLooseBVars', h1, h2, ite_false]
-      congr 1; omega
-    | none => simp [abstractN, hr, lowerLooseBVars']
-  | mdata _ e ih | proj _ _ e ih =>
-    intro d k hk h; simp [hasLooseBVar'] at h; simp [abstractN, lowerLooseBVars', ih d k hk h]
-  | app f a ihf iha =>
-    intro d k hk h; simp [hasLooseBVar'] at h
-    simp [abstractN, lowerLooseBVars', ihf d k hk h.1, iha d k hk h.2]
-  | lam _ t b _ iht ihb | forallE _ t b _ iht ihb =>
-    intro d k hk h; simp [hasLooseBVar'] at h
-    simp [abstractN, lowerLooseBVars', iht d k hk h.1, ihb (d+1) (k+1) (by omega) h.2]
-  | letE _ t v b _ iht ihv ihb =>
-    intro d k hk h; simp [hasLooseBVar'] at h
-    simp [abstractN, lowerLooseBVars', iht d k hk h.1.1, ihv d k hk h.1.2,
-      ihb (d+1) (k+1) (by omega) h.2]
-  | const _ _ => intros; simp [abstractN, lowerLooseBVars']
-  | sort _ => intros; simp [abstractN, lowerLooseBVars']
-  | mvar _ => intros; simp [abstractN, lowerLooseBVars']
-  | lit _ => intros; simp [abstractN, lowerLooseBVars']
+    cases hr : xs.reverse.idxOf? v with | none => simp [abstractN, hr, lowerLooseBVars'] | some r
+    have h1 : ¬ (k + 1 < 1) := by omega
+    have h2 : ¬ (d + 1 + r < k + 1) := by omega
+    simp only [abstractN, hr, lowerLooseBVars', h1, h2, ite_false]
+    congr 1; omega
+  | mdata _ _ ih | proj _ _ _ ih =>
+    simp [hasLooseBVar'] at h; simp [abstractN, lowerLooseBVars', ih hk h]
+  | app _ _ ihf iha =>
+    simp [hasLooseBVar'] at h
+    simp [abstractN, lowerLooseBVars', ihf hk h.1, iha hk h.2]
+  | lam _ _ _ _ iht ihb | forallE _ _ _ _ iht ihb =>
+    simp [hasLooseBVar'] at h
+    simp [abstractN, lowerLooseBVars', iht hk h.1, ihb (Nat.succ_le_succ hk) h.2]
+  | letE _ _ _ _ _ iht ihv ihb =>
+    simp [hasLooseBVar'] at h
+    simp [abstractN, lowerLooseBVars', iht hk h.1.1, ihv hk h.1.2, ihb (Nat.succ_le_succ hk) h.2]
 
 variable (red : Bool) (s : Name → Level) in
 def instantiateLevelParamsCore' : Expr → Expr

@@ -878,10 +878,10 @@ private theorem letStep_closed (hty : Closed ty) (hv : Closed v) (he : Closed e)
   dsimp only
   split
   · exact ⟨hty, hv, he.abstract1⟩
-  · rename_i h
-    have h' : (Expr.abstract1 fv e).hasLooseBVar' 0 = false := by simpa using h
-    rw [Expr.lowerLooseBVars_eq_instantiate h' (v := .sort .zero)]
-    exact he.abstract1.instantiate1 trivial
+  rename_i h
+  have h' : (Expr.abstract1 fv e).hasLooseBVar' 0 = false := by simpa using h
+  rw [Expr.lowerLooseBVars_eq_instantiate h' (v := .sort .zero)]
+  exact he.abstract1.instantiate1 trivial
 
 theorem MLCtx.WF.mkForall_partial {c : MLCtx} (wf : c.WF env Us) (n hn)
     (harr : arr.toList.reverse = l.map .fvar) (hp : MLCtx.PartialForall c n l e)
@@ -893,29 +893,20 @@ theorem MLCtx.WF.mkForall_partial {c : MLCtx} (wf : c.WF env Us) (n hn)
   · clear harr this
     induction hp with
     | nil => simp
-    | vlam hp ih =>
-      have hty := wf.2.2.1.closed; simp only [MLCtx.noBV] at hty
+    | vlam hp ih | vlet hp ih =>
+      have hty := wf.2.2.1.closed; simp only [noBV] at hty
       simp
       refine (List.foldl_congr fun _ y h => ?_).trans <|
-        .trans (congrFun (congrArg _ ?_) _) (ih wf.1 _ ⟨hty, he.abstract1⟩)
+        .trans (congrFun (congrArg _ ?_) _) (ih wf.1 _ ?_)
       · refine LocalContext.mkBindingList1_congr ?_
         rw [wf.find?_eq, wf.1.find?_eq, decls, List.find?, (?_ : (y == _) = false)]
         simp [LocalDecl.fvarId]; rintro ⟨⟩
         have := (List.cons_sublist_cons.2 hp.sublist).nodup wf.fvars_nodup; simp_all
       · simp [LocalContext.mkBindingList1, wf.find?_eq, decls, LocalDecl.fvarId,
           Expr.abstractN_nil, Expr.abstractN_singleton he.looseBVarRange_le]
-    | vlet hp ih =>
-      have hty := wf.2.2.1.closed; simp only [MLCtx.noBV] at hty
-      have hv := wf.2.2.2.1.closed; simp only [MLCtx.noBV] at hv
-      simp
-      refine (List.foldl_congr fun _ y h => ?_).trans <|
-        .trans (congrFun (congrArg _ ?_) _) (ih wf.1 _ (letStep_closed hty hv he))
-      · refine LocalContext.mkBindingList1_congr ?_
-        rw [wf.find?_eq, wf.1.find?_eq, decls, List.find?, (?_ : (y == _) = false)]
-        simp [LocalDecl.fvarId]; rintro ⟨⟩
-        have := (List.cons_sublist_cons.2 hp.sublist).nodup wf.fvars_nodup; simp_all
-      · simp [LocalContext.mkBindingList1, wf.find?_eq, decls, LocalDecl.fvarId,
-          Expr.abstractN_nil, Expr.abstractN_singleton he.looseBVarRange_le]
+      · first
+        | exact ⟨hty, he.abstract1⟩
+        | exact letStep_closed hty (by simpa [noBV] using wf.2.2.2.1.closed) he
     | skip h1 h2 h3 hp ih =>
       subst h2; simp [h3]
       rw [Expr.lowerLooseBVars_eq_instantiate h3 (v := default),
@@ -945,29 +936,20 @@ theorem MLCtx.WF.mkLambda_eq {c : MLCtx} (wf : c.WF env Us) (n hn)
     | zero => simp
     | succ n ih =>
       match c with
-      | .vlam .. =>
-        have hty := wf.2.2.1.closed; simp only [MLCtx.noBV] at hty
+      | .vlam .. | .vlet .. =>
+        have hty := wf.2.2.1.closed; simp only [noBV] at hty
         simp
         refine (List.foldl_congr fun _ y h => ?_).trans <|
-          .trans (congrFun (congrArg _ ?_) _) (ih wf.1 _ ⟨hty, he.abstract1⟩)
+          .trans (congrFun (congrArg _ ?_) _) (ih wf.1 _ ?_)
         · refine LocalContext.mkBindingList1_congr ?_
           rw [wf.find?_eq, wf.1.find?_eq, decls, List.find?, (?_ : (y == _) = false)]
           simp [LocalDecl.fvarId]; rintro ⟨⟩
           have := wf.fvarRevList_nodup (n+1) hn; simp_all
         · simp [LocalContext.mkBindingList1, wf.find?_eq, decls, LocalDecl.fvarId,
             Expr.abstractN_nil, Expr.abstractN_singleton he.looseBVarRange_le]
-      | .vlet .. =>
-        have hty := wf.2.2.1.closed; simp only [MLCtx.noBV] at hty
-        have hv := wf.2.2.2.1.closed; simp only [MLCtx.noBV] at hv
-        simp
-        refine (List.foldl_congr fun _ y h => ?_).trans <|
-          .trans (congrFun (congrArg _ ?_) _) (ih wf.1 _ (letStep_closed hty hv he))
-        · refine LocalContext.mkBindingList1_congr ?_
-          rw [wf.find?_eq, wf.1.find?_eq, decls, List.find?, (?_ : (y == _) = false)]
-          simp [LocalDecl.fvarId]; rintro ⟨⟩
-          have := wf.fvarRevList_nodup (n+1) hn; simp_all
-        · simp [LocalContext.mkBindingList1, wf.find?_eq, decls, LocalDecl.fvarId,
-            Expr.abstractN_nil, Expr.abstractN_singleton he.looseBVarRange_le]
+        · first
+          | exact ⟨hty, he.abstract1⟩
+          | exact letStep_closed hty (by simpa [noBV] using wf.2.2.2.1.closed) he
   · intro _ h
     exact wf.tr.find?_eq_some.2 ((MLCtx.fvarRevList_prefix ..).subset (List.mem_reverse.1 h))
   · exact List.nodup_reverse.2 (wf.fvarRevList_nodup ..)

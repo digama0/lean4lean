@@ -15,7 +15,8 @@ theorem isDefEqLambda.WF {c : VContext} {s : VState}
     RecM.WF (c.withMLC m) s (isDefEqLambda e₁ e₂ subst) fun b _ =>
       b → (c.withMLC m).IsDefEqU ei₁' ei₂' := by
   unfold isDefEqLambda; let c' := c.withMLC m
-  split <;> [rename_i n₁ d₁ b₁ bi₁ n₂ d₂ b₂ bi₂; (simp [hsubst, Expr.instantiateN_eq_instantiateList hfvs]; exact isDefEq.WF he₁ he₂)]
+  have hN := Expr.instantiateN_eq_instantiateList hfvs
+  split <;> [rename_i n₁ d₁ b₁ bi₁ n₂ d₂ b₂ bi₂; (simp [hsubst, hN]; exact isDefEq.WF he₁ he₂)]
   extract_lets F di₁ di₂; unfold di₁ di₂
   simp at he₁ he₂
   let .lam (ty' := t₁') (body' := b₁') ⟨_, a1⟩ a2 a3 := he₁
@@ -29,7 +30,7 @@ theorem isDefEqLambda.WF {c : VContext} {s : VState}
     split <;> rename_i h
     · refine .pureBind <| this ‹_› ?_
       exact a2.eqv (Expr.instantiateList_eqv h) |>.uniq c'.Ewf (.refl c'.Ewf c'.Δwf) b2
-    simp [hsubst, Expr.instantiateN_eq_instantiateList hfvs]
+    simp [hsubst, hN]
     refine (isDefEq.WF a2 b2).bind fun b _ _ h1 => ?_
     split <;> [exact .pure nofun; rename_i h]
     simp at h; exact this rfl (h1 h)
@@ -38,7 +39,7 @@ theorem isDefEqLambda.WF {c : VContext} {s : VState}
   have ⟨b₁'', a3', eq⟩ := a3.defeqDFC' c'.Ewf <| .cons (.refl c'.Ewf c'.Δwf) (by nofun) (.vlam tt')
   unfold F; split <;> rename_i h
   · extract_lets d₂'
-    have : d₂' = d₂.instantiateList fvs := by split at hx <;> [simp [d₂', hsubst, Expr.instantiateN_eq_instantiateList hfvs]; exact hx]
+    have : d₂' = d₂.instantiateList fvs := by split at hx <;> [simp [d₂', hsubst, hN]; exact hx]
     clear_value d₂'; subst this
     refine .withLocalDecl b2 b1 .rfl fun v mwf' _ _ _ => ?_
     have b3' := b3.inst_fvar c.Ewf mwf'.1.tr.wf
@@ -88,7 +89,8 @@ theorem isDefEqForall.WF {c : VContext} {s : VState}
     RecM.WF (c.withMLC m) s (isDefEqForall e₁ e₂ subst) fun b _ =>
       b → (c.withMLC m).IsDefEqU ei₁' ei₂' := by
   unfold isDefEqForall; let c' := c.withMLC m
-  split <;> [rename_i n₁ d₁ b₁ bi₁ n₂ d₂ b₂ bi₂; (simp [hsubst, Expr.instantiateN_eq_instantiateList hfvs]; exact isDefEq.WF he₁ he₂)]
+  have hN := Expr.instantiateN_eq_instantiateList hfvs
+  split <;> [rename_i n₁ d₁ b₁ bi₁ n₂ d₂ b₂ bi₂; (simp [hsubst, hN]; exact isDefEq.WF he₁ he₂)]
   extract_lets F di₁ di₂; unfold di₁ di₂
   simp at he₁ he₂
   let .forallE (ty' := t₁') (body' := b₁') ⟨_, a1⟩ _ a2 a3 := he₁
@@ -102,7 +104,7 @@ theorem isDefEqForall.WF {c : VContext} {s : VState}
     split <;> rename_i h
     · refine .pureBind <| this ‹_› ?_
       exact a2.eqv (Expr.instantiateList_eqv h) |>.uniq c'.Ewf (.refl c'.Ewf c'.Δwf) b2
-    simp [hsubst, Expr.instantiateN_eq_instantiateList hfvs]
+    simp [hsubst, hN]
     refine (isDefEq.WF a2 b2).bind fun b _ _ h1 => ?_
     split <;> [exact .pure nofun; rename_i h]
     simp at h; exact this rfl (h1 h)
@@ -111,7 +113,7 @@ theorem isDefEqForall.WF {c : VContext} {s : VState}
   have ⟨b₁'', a3', eq⟩ := a3.defeqDFC' c'.Ewf <| .cons (.refl c'.Ewf c'.Δwf) (by nofun) (.vlam tt')
   unfold F; split <;> rename_i h
   · extract_lets d₂'
-    have : d₂' = d₂.instantiateList fvs := by split at hx <;> [simp [d₂', hsubst, Expr.instantiateN_eq_instantiateList hfvs]; exact hx]
+    have : d₂' = d₂.instantiateList fvs := by split at hx <;> [simp [d₂', hsubst, hN]; exact hx]
     clear_value d₂'; subst this
     refine .withLocalDecl b2 b1 .rfl fun v mwf' _ _ _ => ?_
     have b3' := b3.inst_fvar c.Ewf mwf'.1.tr.wf
@@ -171,10 +173,10 @@ theorem quickIsDefEq.WF {c : VContext} {s : VState}
       exact (h1 h).uniq c.Ewf (a2.bvars_eq.trans c.mlctx.noBV)
         a1 (he₁.weakFV' c.Ewf a2 a1) (he₂.weakFV' c.Ewf a2 a1)
   split <;> [exact .pure fun _ => h ‹_›; split]
-  · exact .toLBoolM <| c.withMLC_self ▸
-      isDefEqLambda.WF (subst := #[]) (fvs := []) rfl (by simp) (c.withMLC_self ▸ he₁) (c.withMLC_self ▸ he₂)
-  · exact .toLBoolM <| c.withMLC_self ▸
-      isDefEqForall.WF (subst := #[]) (fvs := []) rfl (by simp) (c.withMLC_self ▸ he₁) (c.withMLC_self ▸ he₂)
+  · exact .toLBoolM <| c.withMLC_self ▸ isDefEqLambda.WF (subst := #[]) (fvs := []) rfl nofun
+      (c.withMLC_self ▸ he₁) (c.withMLC_self ▸ he₂)
+  · exact .toLBoolM <| c.withMLC_self ▸ isDefEqForall.WF (subst := #[]) (fvs := []) rfl nofun
+      (c.withMLC_self ▸ he₁) (c.withMLC_self ▸ he₂)
   · have .sort hu := he₁; have .sort hv := he₂
     refine .pure fun h => ⟨_, .sortDF (.of_ofLevel hu) (.of_ofLevel hv) ?_⟩
     exact Level.isEquiv_wf (toLBool_true.1 h) hu hv

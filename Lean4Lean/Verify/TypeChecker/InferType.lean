@@ -107,8 +107,7 @@ theorem inferLambda.loop.WF {c : VContext} {e₀ : Expr}
       ∃ e' ty', c.TrTyping e₀ ty e' ty' := by
   unfold inferLambda.loop
   generalize eqfvs : (m.fvarRevList n hn).map Expr.fvar = fvs at *
-  have hfvs : ∀ a ∈ fvs, a.looseBVarRange' = 0 := by
-    rw [← eqfvs]; intro a ha; obtain ⟨_, _, rfl⟩ := List.mem_map.1 ha; rfl
+  have hfvs : ∀ a ∈ fvs, a.looseBVarRange' = 0 := by simp [← eqfvs, Expr.looseBVarRange']
   simp [harr, -bind_pure_comp, Expr.instantiateN_eq_instantiateList hfvs]; split
   · rename_i name dom body bi
     generalize eqF : withLocalDecl (m := RecM) _ _ _ _ = F
@@ -192,8 +191,7 @@ theorem inferForall.loop.WF {c : VContext} {e₀ : Expr}
       ∃ e' u, c.TrTyping e₀ ty e' (.sort u) := by
   unfold inferForall.loop
   generalize eqfvs : (m.fvarRevList n hn).map Expr.fvar = fvs at *
-  have hfvs : ∀ a ∈ fvs, a.looseBVarRange' = 0 := by
-    rw [← eqfvs]; intro a ha; obtain ⟨_, _, rfl⟩ := List.mem_map.1 ha; rfl
+  have hfvs : ∀ a ∈ fvs, a.looseBVarRange' = 0 := by simp [← eqfvs, Expr.looseBVarRange']
   simp [harr, -bind_pure_comp, Expr.instantiateN_eq_instantiateList hfvs]; split
   · rename_i name dom body bi
     rw [Expr.instantiateList_forallE] at hei; subst ei
@@ -254,11 +252,11 @@ theorem inferApp.loop.WF {c : VContext} {s : VState}
   | cons a lr =>
     let .app hf' ha' hf ha stk := stk
     have uf := hf'.uniqU henv hΔ hety
+    have ha0 := c.mlctx.noBV ▸ ha.closed
     split
     · rw [Expr.instantiateList_forallE] at hfty
       let ⟨_, .forallE _ _ hty hbody, h3⟩ := hfty
       have ⟨⟨_, uA⟩, _, uB⟩ := h3.trans henv hΔ uf.symm |>.forallE_inv henv hΔ
-      have ha0 := c.mlctx.noBV ▸ ha.closed
       refine inferApp.loop.WF (lm := a::lm) stk ?_ ?_ (.app hf' ha') (by simp)
         (List.forall_mem_cons.2 ⟨ha0.looseBVarRange_zero, hlm⟩) rfl rfl
       · exact fun _ hP he => (hbelow _ hP he).2
@@ -270,8 +268,7 @@ theorem inferApp.loop.WF {c : VContext} {s : VState}
       let .forallE _ _ hty hbody := h2
       have ⟨⟨_, uA⟩, _, uB⟩ := h3.trans henv hΔ uf.symm |>.forallE_inv henv hΔ
       refine inferApp.loop.WF (ll := ll ++ lm.reverse) (lm := [a]) stk ?_ ?_
-        (.app hf' ha') (by simp)
-        (by simpa using (c.mlctx.noBV ▸ ha.closed : Closed a).looseBVarRange_zero) (by simp) (by simp)
+        (.app hf' ha') (by simp) (by simpa using ha0.looseBVarRange_zero) (by simp) (by simp)
       · intro _ hP he
         have ⟨he, hlm⟩ := FVarsIn.appRevList.1 he
         exact (hb _ hP <| (hbelow _ hP he).instantiateList hlm).2
@@ -310,8 +307,7 @@ theorem inferLet.loop.WF {c : VContext} {e₀ : Expr}
     (inferLet.loop inferOnly arr e).WF (c.withMLC m) s fun ty _ =>
       ∃ e' ty', c.TrTyping e₀ ty e' ty' := by
   generalize eqfvs : (m.fvarRevList n hn).map Expr.fvar = fvs at *
-  have hfvs : ∀ a ∈ fvs, a.looseBVarRange' = 0 := by
-    rw [← eqfvs]; intro a ha; obtain ⟨_, _, rfl⟩ := List.mem_map.1 ha; rfl
+  have hfvs : ∀ a ∈ fvs, a.looseBVarRange' = 0 := by simp [← eqfvs, Expr.looseBVarRange']
   unfold inferLet.loop
   simp [harr, -bind_pure_comp, Expr.instantiateN_eq_instantiateList hfvs]; split
   · rename_i name dom val body nd
