@@ -449,7 +449,7 @@ def instantiateN (subst : List Expr) : Expr → (k :_:= 0) → Expr
   | e@(.lit _), _ => e
 
 /-- This could be an `@[implemented_by]` -/
-@[simp] axiom instantiateN_eq (e : Expr) (subst : Array Expr) :
+@[simp] axiom instantiateN_eq (e : Expr) (subst) :
     e.instantiate subst = e.instantiateN subst.toList
 
 /-- This could be an `@[implemented_by]` -/
@@ -482,6 +482,33 @@ def abstract1 (v : FVarId) : Expr → (k :_:= 0) → Expr
 @[simp] def abstractList : Expr → List FVarId → (k :_:= 0) → Expr
   | e, [], _ => e
   | e, a :: as, k => abstractList (abstract1 a e k) as k
+
+/-- Simultaneous abstraction of a list of free variables, the model of Lean's `Expr.abstract`
+(C++ `abstract`): under `d` binders, `xs[i]` becomes `bvar (d + xs.length - 1 - i)`; when a
+variable occurs more than once the last occurrence wins; and loose bound variables are left
+unchanged. It agrees with the sequential `abstractList` on duplicate-free lists and expressions
+with no loose bound variables at or above the cutoff (`abstractN_eq_abstractList`). -/
+def abstractN (xs : List FVarId) : Expr → (k :_:= 0) → Expr
+  | e@(.bvar _), _ => e
+  | e@(.fvar v), d =>
+    match xs.reverse.idxOf? v with
+    | some r => .bvar (d + r)
+    | none => e
+  | .mdata m e, d => .mdata m (abstractN xs e d)
+  | .proj s i e, d => .proj s i (abstractN xs e d)
+  | .app f a, d => .app (abstractN xs f d) (abstractN xs a d)
+  | .lam n t b bi, d => .lam n (abstractN xs t d) (abstractN xs b (d+1)) bi
+  | .forallE n t b bi, d => .forallE n (abstractN xs t d) (abstractN xs b (d+1)) bi
+  | .letE n t val b bi, d =>
+    .letE n (abstractN xs t d) (abstractN xs val d) (abstractN xs b (d+1)) bi
+  | e@(.const ..), _
+  | e@(.sort _), _
+  | e@(.mvar _), _
+  | e@(.lit _), _ => e
+
+/-- This could be an `@[implemented_by]` -/
+@[simp] axiom abstractN_eq (e : Expr) (xs : List FVarId) :
+    e.abstract ⟨xs.map .fvar⟩ = e.abstractN xs
 
 /-- This could be an `@[implemented_by]` -/
 @[simp] axiom abstractRange_eq (e : Expr) (n : Nat) (xs : Array Expr) :
@@ -526,32 +553,5 @@ def eqv' : (e1 e2 : Expr) → (strict : Bool := false) → Bool
 
 /-- This could be an `@[implemented_by]` -/
 @[simp] axiom equal_eq (e1 e2 : Expr) : e1.equal e2 = e1.eqv' e2 (strict := true)
-
-/-- Simultaneous abstraction of a list of free variables, the model of Lean's `Expr.abstract`
-(C++ `abstract`): under `d` binders, `xs[i]` becomes `bvar (d + xs.length - 1 - i)`; when a
-variable occurs more than once the last occurrence wins; and loose bound variables are left
-unchanged. It agrees with the sequential `abstractList` on duplicate-free lists and expressions
-with no loose bound variables at or above the cutoff (`abstractN_eq_abstractList`). -/
-def abstractN (xs : List FVarId) : Expr → (k :_:= 0) → Expr
-  | e@(.bvar _), _ => e
-  | e@(.fvar v), d =>
-    match xs.reverse.idxOf? v with
-    | some r => .bvar (d + r)
-    | none => e
-  | .mdata m e, d => .mdata m (abstractN xs e d)
-  | .proj s i e, d => .proj s i (abstractN xs e d)
-  | .app f a, d => .app (abstractN xs f d) (abstractN xs a d)
-  | .lam n t b bi, d => .lam n (abstractN xs t d) (abstractN xs b (d+1)) bi
-  | .forallE n t b bi, d => .forallE n (abstractN xs t d) (abstractN xs b (d+1)) bi
-  | .letE n t val b bi, d =>
-    .letE n (abstractN xs t d) (abstractN xs val d) (abstractN xs b (d+1)) bi
-  | e@(.const ..), _
-  | e@(.sort _), _
-  | e@(.mvar _), _
-  | e@(.lit _), _ => e
-
-/-- This could be an `@[implemented_by]` -/
-@[simp] axiom abstractN_eq (e : Expr) (xs : List FVarId) :
-    e.abstract ⟨xs.map .fvar⟩ = e.abstractN xs
 
 end Expr
