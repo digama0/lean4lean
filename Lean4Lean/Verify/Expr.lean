@@ -993,7 +993,7 @@ theorem instantiateList_bvar (h : ∀ a ∈ subst, a.looseBVarRange' = 0) :
       · rename_i h1 h2
         have h1' : ¬ i - 1 < k := by omega
         rw [ih h.2]
-        simp only [instantiateN, if_neg h1', if_neg h1, List.length_cons]
+        simp only [instantiateN, ite_eq_right h1', ite_eq_right h1, List.length_cons]
         rw [show i - k = (i - 1 - k) + 1 by omega, List.getElem?_cons_succ]
         cases as[i - 1 - k]? with
         | some b => rfl
@@ -1171,7 +1171,7 @@ theorem abstractList_bvar_ge (xs : List FVarId) (h : k ≤ i) :
   induction xs generalizing i with
   | nil => rfl
   | cons a as ih =>
-    simp only [abstractList, abstract1, if_neg (by omega : ¬ i < k)]
+    simp only [abstractList, abstract1, ite_eq_right (by omega : ¬ i < k)]
     rw [ih (by omega)]; simp; omega
 
 theorem abstractList_fvar (xs : List FVarId) (hnd : xs.Nodup) (v : FVarId) (k : Nat) :
