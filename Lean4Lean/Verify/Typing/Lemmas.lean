@@ -199,6 +199,16 @@ theorem Closed.looseBVarRange_le : Closed e k → e.looseBVarRange' ≤ k := by
 theorem Closed.looseBVarRange_zero (H : Closed e) : e.looseBVarRange' = 0 := by
   simpa using H.looseBVarRange_le
 
+theorem Closed.instantiate1 (he : Closed e (k+1)) (ha : Closed a) :
+    Closed (Expr.instantiate1' e a k) k := by
+  induction e generalizing k <;> simp_all [Closed, Expr.instantiate1']
+  split
+  · simpa [Closed]
+  split
+  · rw [Expr.liftLooseBVars_eq_self (by simpa using ha.looseBVarRange_zero)]
+    exact ha.mono (Nat.zero_le _)
+  · simp [Closed]; omega
+
 /-- The converse of `Closed.looseBVarRange_le`, which is how a decidable closedness test is
 cashed in. The metavariable hypothesis is not optional: `looseBVarRange'` returns `0` on
 `.mvar`, while `Closed` rules metavariables out outright. -/
