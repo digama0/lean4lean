@@ -35,4 +35,13 @@ theorem TypeConvChain.convert (H : TypeConvChain env U Γ A B)
   | rfl => exact h
   | tail _ hAB ih => obtain ⟨_, hAB⟩ := hAB; exact .defeqDF hAB ih
 
+/-- A conversion chain transports a typing derivation to its final type. -/
+theorem TypeConvChain.hasType (H : TypeConvChain env U Γ A B)
+    (h : env.HasType U Γ e A) : env.HasType U Γ e B := H.convert h
+
+/-- Typing is invariant under finite type-conversion chains. -/
+theorem TypeConvChain.hasType_iff (H : TypeConvChain env U Γ A B) :
+    env.HasType U Γ e A ↔ env.HasType U Γ e B :=
+  ⟨H.hasType, H.symm.hasType⟩
+
 end Lean4Lean.VEnv
