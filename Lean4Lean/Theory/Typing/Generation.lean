@@ -27,4 +27,16 @@ theorem HasType.app_congr_inv (henv : Ordered env) (hΓ : OnCtx Γ (env.IsType U
   let .app _ _ _ _ _ hf ha _ := hcore
   exact ⟨_, _, hf.hasType, ha.hasType, fun hf ha => hcast (.appDF hf ha)⟩
 
+/-- Lambda generation with its original result conversion retained. Domain and body
+congruence can therefore be checked at the requested result type. -/
+theorem HasType.lam_congr_inv (henv : Ordered env) (hΓ : OnCtx Γ (env.IsType U))
+    (H : env.HasType U Γ (.lam A body) V) :
+    ∃ u B, env.HasType U Γ A (.sort u) ∧ env.HasType U (A::Γ) body B ∧
+      ∀ {A' body'}, env.IsDefEq U Γ A A' (.sort u) →
+        env.IsDefEq U (A::Γ) body body' B →
+        env.IsDefEq U Γ (.lam A body) (.lam A' body') V := by
+  obtain ⟨_, hcore, hcast⟩ := ((H.strong henv hΓ).hasType'.1).to_core_eq
+  let .lam _ _ hA _ hb _ := hcore
+  exact ⟨_, _, hA.hasType, hb.hasType, fun hA hb => hcast (.lamDF hA hb)⟩
+
 end Lean4Lean.VEnv
