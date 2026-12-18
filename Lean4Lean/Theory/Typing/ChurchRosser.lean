@@ -420,12 +420,6 @@ theorem ParRed.defeqDFC (W : IsDefEqCtx env univs Γ₀ Γ₁ Γ₂)
     (h : Γ₁ ⊢ e1 : A) (H : Γ₁ ⊢ e1 ≫ e2) : Γ₂ ⊢ e1 ≫ e2 :=
   H.defeqDFC_of_ordered henv W
 
-theorem ParRed.apply_pat {p : Pattern} (r : p.RHS) {m1 m2 m3}
-    (H : ∀ a, Γ ⊢ m2 a ≫ m3 a) : Γ ⊢ r.apply m1 m2 ≫ r.apply m1 m3 := by
-  match r with
-  | .fixed .. => exact .rfl
-  | .app f a => exact .app (apply_pat f H) (apply_pat a H)
-  | .var f => exact H _
 
 omit [Params] in
 theorem _root_.Lean4Lean.Pattern.RHS.apply_lift' {p : Pattern} (r : p.RHS) {m1 m2} :

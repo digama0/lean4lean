@@ -46,4 +46,33 @@ theorem ParRedS.forallE (hA : ParRedS env U Pat Γ A A')
   | rfl => exact .rfl
   | tail _ h ih => exact .tail ih (.forallE h .rfl)
 
+/-- Pointwise parallel reductions of captured terms preserve a pattern's right-hand side. -/
+theorem ParRed.apply_pat {p : Pattern} (r : p.RHS) {m1 m2 m3}
+    (H : ∀ a, ParRed env U Pat Γ (m2 a) (m3 a)) :
+    ParRed env U Pat Γ (r.apply m1 m2) (r.apply m1 m3) := by
+  induction r with
+  | fixed => exact .rfl
+  | app _ _ ihf iha => exact .app ihf iha
+  | var => exact H _
+
+/-- Captured terms may take different finite numbers of steps in a rule's right-hand side. -/
+theorem ParRedS.apply_pat {p : Pattern} (r : p.RHS) {m1 m2 m3}
+    (H : ∀ a, ParRedS env U Pat Γ (m2 a) (m3 a)) :
+    ParRedS env U Pat Γ (r.apply m1 m2) (r.apply m1 m3) := by
+  induction r with
+  | fixed => exact .rfl
+  | app _ _ ihf iha => exact .app ihf iha
+  | var => exact H _
+
+/-- Fire a registered rule at the original checked match, then reduce its captured terms.
+No typing or declaration-history assumption is imposed on those finite reductions. -/
+theorem ParRedS.extra {p : Pattern} {r : p.RHS × p.Check}
+    {m1 : List VLevel} {m2 m2' : p.Path → VExpr}
+    (hPat : Pat p r) (hMatch : p.Matches e m1 m2)
+    (hCheck : r.2.OK (IsDefEqU env U Γ) m1 m2)
+    (H : ∀ a, ParRedS env U Pat Γ (m2 a) (m2' a)) :
+    ParRedS env U Pat Γ e (r.1.apply m1 m2') :=
+  (ReflTransGen.tail .rfl (ParRed.extra hPat hMatch hCheck (fun _ => .rfl))).trans
+    (ParRedS.apply_pat r.1 H)
+
 end Lean4Lean.VEnv

@@ -107,5 +107,13 @@ theorem ParRedS.inst_of_ordered (hO : Ordered env) (ha : env.HasType U Γ a A)
   | zero => exact ha'
   | succ i => exact .rfl
 
+/-- A beta step followed by finite body and argument reductions. Only the original
+argument must be typed; no intermediate preservation or injectivity premise is needed. -/
+theorem ParRedS.beta_of_ordered (hO : Ordered env) (ha : env.HasType U Γ a A)
+    (hf : ParRedS env U Pat (A::Γ) f f') (ha' : ParRedS env U Pat Γ a a') :
+    ParRedS env U Pat Γ (.app (.lam A f) a) (f'.inst a') :=
+  (ReflTransGen.tail .rfl (ParRed.beta .rfl .rfl)).trans
+    (ParRedS.inst_of_ordered hO ha hf ha')
+
 end VEnv
 end Lean4Lean
