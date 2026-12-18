@@ -1,5 +1,6 @@
 import Lean4Lean.Theory.Typing.Pattern
 import Lean4Lean.Theory.Typing.Strong
+import Lean4Lean.Theory.Typing.PatternTypedCongruence
 import Lean4Lean.Theory.Typing.UniqueTyping
 
 namespace Lean4Lean
@@ -55,13 +56,8 @@ open Pattern.RHS in
 variable! (hΓ : OnCtx Γ (env.IsType univs)) in
 theorem IsDefEq.apply_pat
     (ih : ∀ a A, Γ ⊢ m2 a : A → Γ ⊢ m2 a ≡ m2' a)
-    (he : Γ ⊢ apply m1 m2 r : A) : Γ ⊢ apply m1 m2 r ≡ apply m1 m2' r : A := by
-  induction r generalizing A with simp [apply] at he ⊢
-  | fixed c => exact he
-  | app hf ha ih1 ih2 =>
-    let ⟨_, _, h1, h2⟩ := he.app_inv henv hΓ
-    exact he.trans_l henv hΓ <| .appDF (ih1 h1) (ih2 h2)
-  | var path => exact (ih path _ he).of_l henv hΓ he
+    (he : Γ ⊢ apply m1 m2 r : A) : Γ ⊢ apply m1 m2 r ≡ apply m1 m2' r : A :=
+  IsDefEq.apply_pat_typed henv hΓ r (fun a A ha => (ih a A ha).of_l henv hΓ ha) he
 
 variable! (hΓ : OnCtx Γ (env.IsType univs)) in
 theorem _root_.Lean4Lean.Pattern.Matches.hasType {p : Pattern} {e : VExpr} {m1 m2}
