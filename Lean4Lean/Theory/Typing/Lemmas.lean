@@ -949,6 +949,19 @@ theorem Ctx.SubstEq.left (W : Ctx.SubstEq env U Γ₀ σ σ' Γ) : Ctx.SubstEq e
   | nil => exact .nil
   | cons _ hA hhead ih => exact .cons ih hA hhead.hasType.1
 
+variable! {env : VEnv} {ls : List VLevel} (hls : ∀ l ∈ ls, l.WF U') in
+/-- Universe instantiation preserves a simultaneous-substitution certificate, including both
+substitutions and its source and target contexts. -/
+theorem Ctx.SubstEq.instL (W : Ctx.SubstEq env U Γ₀ σ σ' Γ) :
+    Ctx.SubstEq env U' (Γ₀.map (VExpr.instL ls))
+      (σ.instL ls) (σ'.instL ls) (Γ.map (VExpr.instL ls)) := by
+  induction W with
+  | nil => exact .nil
+  | cons _ hA hhead ih =>
+    refine .cons ?_ (hA.instL hls) ?_
+    · simpa [VExpr.Subst.instL] using ih
+    · simpa using hhead.instL hls
+
 /-- Variable substitution lookup. -/
 theorem Ctx.SubstEq.lookup (W : Ctx.SubstEq env U Γ₀ σ σ' Γ) :
     Lookup Γ i A → env.IsDefEq U Γ₀ (σ i) (σ' i) (A.subst σ) := by

@@ -781,6 +781,12 @@ def Subst.liftN (σ : Subst) : Nat → Subst
   | 0 => σ
   | k+1 => (σ.liftN k).lift
 
+/-- Instantiate universe levels pointwise in a term substitution. -/
+def Subst.instL (ls : List VLevel) (σ : Subst) : Subst := fun i => (σ i).instL ls
+
+theorem Subst.instL_lift {σ : Subst} : (σ.instL ls).lift = σ.lift.instL ls := by
+  funext i; obtain _ | i := i <;> simp [Subst.instL, Subst.lift, VExpr.instL]
+
 def subst : VExpr → Subst → VExpr
   | .bvar i, σ => σ i
   | .sort u, _ => .sort u
@@ -794,6 +800,10 @@ def subst : VExpr → Subst → VExpr
 @[simp] theorem subst_const (c us) (σ : Subst) : (VExpr.const c us).subst σ = .const c us := rfl
 @[simp] theorem subst_app (e1 e2 : VExpr) (σ : Subst) :
     (e1.app e2).subst σ = (e1.subst σ).app (e2.subst σ) := rfl
+
+@[simp] theorem instL_subst : (subst e σ).instL ls = subst (e.instL ls) (σ.instL ls) := by
+  cases e <;> simp [subst, instL, instL_subst, Subst.instL_lift,
+    Subst.instL]
 
 def Subst.lift_r (σ : Subst) (ρ : Lift) : Subst := fun x => (σ x).lift' ρ
 def Subst.lift_l (ρ : Lift) (σ : Subst) : Subst := fun x => σ (ρ.liftVar x)
@@ -832,6 +842,9 @@ theorem liftN_subst {e : VExpr} {σ : Subst} :
 def Subst.id : Subst := .bvar
 def Subst.head (σ : Subst) : VExpr := σ 0
 def Subst.tail (σ : Subst) : Subst := fun n => σ (n+1)
+
+@[simp] theorem Subst.instL_head {σ : Subst} : (σ.instL ls).head = σ.head.instL ls := rfl
+@[simp] theorem Subst.instL_tail {σ : Subst} : (σ.instL ls).tail = σ.tail.instL ls := rfl
 
 theorem Subst.Depth.id : Subst.id.Depth 0 0 := fun _ => rfl
 
