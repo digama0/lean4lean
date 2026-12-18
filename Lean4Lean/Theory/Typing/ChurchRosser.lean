@@ -9,6 +9,11 @@ import Lean4Lean.Theory.Typing.Pattern
 import Lean4Lean.Theory.Typing.Strong
 import Lean4Lean.Theory.Typing.PatternTypedCongruence
 import Lean4Lean.Theory.Typing.UniqueTyping
+import Lean4Lean.Theory.Typing.NormalEqualityContext
+import Lean4Lean.Theory.Typing.NormalEqualityRenaming
+import Lean4Lean.Theory.Typing.NormalEqualitySubstitution
+import Lean4Lean.Theory.Typing.NormalEqualityMaps
+import Lean4Lean.Theory.Typing.NormalEqualityPattern
 
 namespace Lean4Lean
 open Lean4Lean
@@ -72,42 +77,8 @@ theorem _root_.Lean4Lean.Pattern.Matches.hasType {p : Pattern} {e : VExpr} {m1 m
   H.hasType_of_ordered henv hΓ H2 a
 
 set_option hygiene false
-local notation:65 Γ " ⊢ " e1 " ≡ₚ " e2:30 => NormalEq Γ e1 e2
+local notation:65 Γ " ⊢ " e1 " ≡ₚ " e2:30 => NormalEq env univs Γ e1 e2
 
-inductive NormalEq : List VExpr → VExpr → VExpr → Prop where
-  | refl : Γ ⊢ e : A → Γ ⊢ e ≡ₚ e
-  | sortDF : l₁.WF univs → l₂.WF univs → l₁ ≈ l₂ → Γ ⊢ .sort l₁ ≡ₚ .sort l₂
-  | constDF :
-    env.constants c = some ci →
-    (∀ l ∈ ls, l.WF univs) →
-    (∀ l ∈ ls', l.WF univs) →
-    ls.length = ci.uvars →
-    List.Forall₂ (· ≈ ·) ls ls' →
-    Γ ⊢ .const c ls ≡ₚ .const c ls'
-  | appDF :
-    Γ ⊢ f₁ : .forallE A B → Γ ⊢ f₂ : .forallE A B →
-    Γ ⊢ a₁ : A → Γ ⊢ a₂ : A →
-    Γ ⊢ f₁ ≡ₚ f₂ → Γ ⊢ a₁ ≡ₚ a₂ →
-    Γ ⊢ .app f₁ a₁ ≡ₚ .app f₂ a₂
-  | lamDF :
-    Γ ⊢ A ≡ A₁ : .sort u → Γ ⊢ A ≡ A₂ : .sort u →
-    A::Γ ⊢ body₁ ≡ₚ body₂ →
-    Γ ⊢ .lam A₁ body₁ ≡ₚ .lam A₂ body₂
-  | forallEDF :
-    Γ ⊢ A ≡ A₁ : .sort u → Γ ⊢ A₁ ≡ₚ A₂ →
-    A::Γ ⊢ B₁ : .sort v → A::Γ ⊢ B₁ ≡ₚ B₂ →
-    Γ ⊢ .forallE A₁ B₁ ≡ₚ .forallE A₂ B₂
-  | etaL :
-    Γ ⊢ e' : .forallE A B →
-    A::Γ ⊢ e ≡ₚ .app e'.lift (.bvar 0) →
-    Γ ⊢ .lam A e ≡ₚ e'
-  | etaR :
-    Γ ⊢ e' : .forallE A B →
-    A::Γ ⊢ .app e'.lift (.bvar 0) ≡ₚ e →
-    Γ ⊢ e' ≡ₚ .lam A e
-  | proofIrrel :
-    Γ ⊢ p : .sort .zero → Γ ⊢ h : p → Γ ⊢ h' : p →
-    Γ ⊢ h ≡ₚ h'
 
 variable! (hΓ : OnCtx Γ (env.IsType univs)) in
 theorem NormalEq.defeq (H : Γ ⊢ e1 ≡ₚ e2) : Γ ⊢ e1 ≡ e2 := by
@@ -158,49 +129,13 @@ theorem NormalEq.symm (H : Γ ⊢ e1 ≡ₚ e2) : Γ ⊢ e2 ≡ₚ e1 := by
   | proofIrrel h1 h2 h3 => exact .proofIrrel h1 h3 h2
 
 theorem NormalEq.weakN (W : Ctx.LiftN n k Γ Γ') (H : Γ ⊢ e1 ≡ₚ e2) :
-    Γ' ⊢ e1.liftN n k ≡ₚ e2.liftN n k := by
-  induction H generalizing k Γ' with
-  | refl h => exact .refl (h.weakN henv W)
-  | sortDF h1 h2 h3 => exact .sortDF h1 h2 h3
-  | constDF h1 h2 h3 h4 h5 => exact .constDF h1 h2 h3 h4 h5
-  | appDF h1 h2 h3 h4 _ _ ih1 ih2 =>
-    exact .appDF (h1.weakN henv W) (h2.weakN henv W)
-      (h3.weakN henv W) (h4.weakN henv W) (ih1 W) (ih2 W)
-  | lamDF h1 h2 h3 ih1 =>
-     exact .lamDF (h1.weakN henv W) (h2.weakN henv W) (ih1 W.succ)
-  | forallEDF h1 h2 h3 _ ih1 ih2 =>
-    exact .forallEDF (h1.weakN henv W) (ih1 W) (h3.weakN henv W.succ) (ih2 W.succ)
-  | etaL h1 _ ih =>
-    refine .etaL (h1.weakN henv W) ?_
-    have := ih W.succ
-    simp [liftN] at this; rwa [lift_liftN']
-  | etaR h1 _ ih =>
-    refine .etaR (h1.weakN henv W) ?_
-    have := ih W.succ
-    simp [liftN] at this; rwa [lift_liftN']
-  | proofIrrel h1 h2 h3 =>
-    exact .proofIrrel (h1.weakN henv W) (h2.weakN henv W) (h3.weakN henv W)
+    Γ' ⊢ e1.liftN n k ≡ₚ e2.liftN n k :=
+  H.weakN_of_ordered henv W
 
 variable! (h₀ : Γ₀ ⊢ e₀ : A₀) in
 theorem NormalEq.instN (W : Ctx.InstN Γ₀ e₀ A₀ k Γ₁ Γ) (H : Γ₁ ⊢ e1 ≡ₚ e2) :
-    Γ ⊢ e1.inst e₀ k ≡ₚ e2.inst e₀ k := by
-  induction H generalizing Γ k with
-  | refl h => exact .refl (h.instN henv W h₀)
-  | sortDF h1 h2 h3 => exact .sortDF h1 h2 h3
-  | constDF h1 h2 h3 h4 h5 => exact .constDF h1 h2 h3 h4 h5
-  | appDF h1 h2 h3 h4 _ _ ih1 ih2 =>
-    exact .appDF (h1.instN henv W h₀) (h2.instN henv W h₀) (h3.instN henv W h₀) (h4.instN henv W h₀) (ih1 W) (ih2 W)
-  | lamDF h1 h2 h3 ih1 =>
-    exact .lamDF (h1.instN henv h₀ W) (h2.instN henv h₀ W) (ih1 W.succ)
-  | forallEDF h1 h2 h3 _ ih1 ih2 =>
-    exact .forallEDF (h1.instN henv h₀ W) (ih1 W) (h3.instN henv W.succ h₀) (ih2 W.succ)
-  | etaL h1 _ ih =>
-    refine .etaL (h1.instN henv W h₀) ?_
-    simpa [inst, lift_instN_lo] using ih W.succ
-  | etaR h1 _ ih =>
-    refine .etaR (h1.instN henv W h₀) ?_
-    simpa [inst, lift_instN_lo] using ih W.succ
-  | proofIrrel h1 h2 h3 => exact .proofIrrel (h1.instN henv W h₀) (h2.instN henv W h₀) (h3.instN henv W h₀)
+    Γ ⊢ e1.inst e₀ k ≡ₚ e2.inst e₀ k :=
+  H.instN_of_ordered henv h₀ W
 
 variable! (hΓ₁ : OnCtx Γ₁ (env.IsType univs)) (h₀ : Γ₀ ⊢ e₀ : A₀) (H' : Γ₀ ⊢ e₀ ≡ₚ e₀') in
 theorem NormalEq.instN_r (W : Ctx.InstN Γ₀ e₀ A₀ k Γ₁ Γ) (H : Γ₁ ⊢ e : A) :
@@ -240,34 +175,16 @@ theorem NormalEq.instN_r (W : Ctx.InstN Γ₀ e₀ A₀ k Γ₁ Γ) (H : Γ₁ �
     exact .forallEDF hA (ih1 hΓ₁ W h1) (h2.instN henv W.succ h₀)
       (ih2 (by exact ⟨hΓ₁, _, h1⟩) W.succ h2)
 
+set_option linter.unusedSectionVars false in
 variable! (H₀ : OnCtx Γ₀ (IsType env univs)) in
 theorem NormalEq.defeqDFC (W : IsDefEqCtx env univs Γ₀ Γ₁ Γ₂)
-    (H : Γ₁ ⊢ e1 ≡ₚ e2) : Γ₂ ⊢ e1 ≡ₚ e2 := by
-  induction H generalizing Γ₂ with
-  | refl h => refine .refl (.defeqDFC henv W h)
-  | sortDF h1 h2 h3 => exact .sortDF h1 h2 h3
-  | constDF h1 h2 h3 h4 h5 => exact .constDF h1 h2 h3 h4 h5
-  | appDF h1 h2 h3 h4 _ _ ih1 ih2 =>
-    exact .appDF (.defeqDFC henv W h1) (.defeqDFC henv W h2)
-      (.defeqDFC henv W h3) (.defeqDFC henv W h4) (ih1 W) (ih2 W)
-  | lamDF h1 h2 h3 ih1 =>
-    exact .lamDF (.defeqDFC henv W h1) (.defeqDFC henv W h2) (ih1 (W.succ h1.hasType.1))
-  | forallEDF h1 h2 h3 _ ih1 ih2 =>
-    exact .forallEDF (.defeqDFC henv W h1) (ih1 W)
-      (.defeqDFC henv (W.succ h1.hasType.1) h3) (ih2 (W.succ h1.hasType.1))
-  | etaL h1 _ ih =>
-    have ⟨⟨_, h2⟩, _⟩ := let ⟨_, h⟩ := h1.isType henv (W.isType' H₀); h.forallE_inv henv
-    refine .etaL (.defeqDFC henv W h1) (ih (W.succ h2))
-  | etaR h1 _ ih =>
-    have ⟨⟨_, h2⟩, _⟩ := let ⟨_, h⟩ := h1.isType henv (W.isType' H₀); h.forallE_inv henv
-    refine .etaR (.defeqDFC henv W h1) (ih (W.succ h2))
-  | proofIrrel h1 h2 h3 =>
-    exact .proofIrrel (.defeqDFC henv W h1)
-      (.defeqDFC henv W h2) (.defeqDFC henv W h3)
+    (H : Γ₁ ⊢ e1 ≡ₚ e2) : Γ₂ ⊢ e1 ≡ₚ e2 :=
+  H.defeqDFC_of_ordered henv W
 
+set_option linter.unusedSectionVars false in
 variable! (hΓ : OnCtx Γ (IsType env univs)) in
 theorem NormalEq.defeq_l (W : Γ ⊢ A ≡ A' : sort u) (H : A::Γ ⊢ e1 ≡ₚ e2) :
-    A'::Γ ⊢ e1 ≡ₚ e2 := defeqDFC hΓ (.succ .zero W) H
+    A'::Γ ⊢ e1 ≡ₚ e2 := H.defeq_l_of_ordered henv W
 
 variable! (hΓ₀ : OnCtx Γ₀ (IsType env univs)) in
 theorem NormalEq.weakN_inv_DFC (W : Ctx.LiftN n k Γ Γ₂) (W₂ : IsDefEqCtx env univs Γ₀ Γ₁ Γ₂)
@@ -450,16 +367,10 @@ variable! (hΓ : OnCtx Γ (IsType env univs)) in
 theorem NormalEq.apply_pat
     (ih : ∀ a A, Γ ⊢ m2 a : A → Γ ⊢ m2 a ≡ₚ m2' a)
     (he : Γ ⊢ apply m1 m2 r : A) :
-    Γ ⊢ apply m1 m2 r ≡ₚ apply m1 m2' r := by
-  induction r generalizing A with simp [apply] at he ⊢
-  | fixed c => exact .refl he
-  | app hf ha ih1 ih2 =>
-    let ⟨_, _, h1, h2⟩ := he.app_inv henv hΓ
-    exact .appDF h1 (.defeqU_l henv hΓ ((ih1 h1).defeq hΓ) h1)
-      h2 (.defeqU_l henv hΓ ((ih2 h2).defeq hΓ) h2) (ih1 h1) (ih2 h2)
-  | var path => exact ih path _ he
+    Γ ⊢ apply m1 m2 r ≡ₚ apply m1 m2' r :=
+  NormalEq.apply_pat_typed henv hΓ r ih
+    (fun a A ha => (ih a A ha).defeq hΓ |>.of_l henv hΓ ha) he
 
-set_option hygiene false
 local notation:65 Γ " ⊢ " e1 " ≫ " e2:36 => ParRed env univs Pat Γ e1 e2
 local notation:65 Γ " ⊢ " e1 " ⋙ " e2:36 => CParRed env univs Pat Γ e1 e2
 
