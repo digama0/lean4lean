@@ -58,4 +58,53 @@ theorem HasType.forallE_congr_inv (henv : Ordered env) (hΓ : OnCtx Γ (env.IsTy
   let .forallE _ _ hA hB := hcore
   exact ⟨_, _, hA.hasType, hB.hasType, fun hA hB => hcast (.forallEDF hA hB)⟩
 
+/-- Bound-variable generation retains the conversion chain from the type stored by
+its context lookup to the requested result type. -/
+theorem HasType.bvar_typeConvChain (hO : Ordered env) (hΓ : OnCtx Γ (env.IsType U))
+    (H : env.HasType U Γ (.bvar i) V) :
+    ∃ A, Lookup Γ i A ∧ TypeConvChain env U Γ A V := by
+  obtain ⟨_, hcore, hchain⟩ := ((H.strong hO hΓ).hasType'.1).to_core_chain
+  let .bvar hlookup _ _ := hcore
+  exact ⟨_, hlookup, hchain⟩
+
+/-- A supplied lookup fixes the initial type of a bound-variable conversion chain.
+Only syntactic lookup uniqueness is needed. -/
+theorem HasType.bvar_typeConvChain_of_lookup (hO : Ordered env)
+    (hΓ : OnCtx Γ (env.IsType U)) (hlookup : Lookup Γ i A)
+    (H : env.HasType U Γ (.bvar i) V) : TypeConvChain env U Γ A V := by
+  obtain ⟨_, hlookup', hchain⟩ := H.bvar_typeConvChain hO hΓ
+  exact hlookup.uniq hlookup' ▸ hchain
+
+/-- Sort generation retains a conversion chain from the canonical successor sort,
+including any equivalent universe chosen by structural typing. -/
+theorem HasType.sort_typeConvChain (hO : Ordered env) (hΓ : OnCtx Γ (env.IsType U))
+    (H : env.HasType U Γ (.sort l) V) :
+    l.WF U ∧ TypeConvChain env U Γ (.sort (.succ l)) V := by
+  obtain ⟨_, hcore, hchain⟩ := ((H.strong hO hΓ).hasType'.1).to_core_chain
+  let .sort' hl hl' hEq := hcore
+  have hSucc : env.IsDefEq U Γ (.sort (.succ l)) (.sort (.succ _))
+      (.sort (.succ (.succ l))) := .sortDF hl hl' (VLevel.succ_congr hEq)
+  exact ⟨hl, hSucc.typeConvChain.trans hchain⟩
+
+/-- A constant's typing retains its declaration, universe arguments, and the finite
+conversion chain from its instantiated declared type to the requested type. -/
+theorem HasType.const_typeConvChain (hO : Ordered env) (hΓ : OnCtx Γ (env.IsType U))
+    (H : env.HasType U Γ (.const c ls) V) :
+    ∃ ci, env.constants c = some ci ∧ (∀ l ∈ ls, l.WF U) ∧
+      ls.length = ci.uvars ∧ TypeConvChain env U Γ (ci.type.instL ls) V := by
+  obtain ⟨_, hcore, hchain⟩ := ((H.strong hO hΓ).hasType'.1).to_core_chain
+  let .const hci hls hlen _ _ _ := hcore
+  exact ⟨_, hci, hls, hlen, hchain⟩
+
+/-- Fix the declaration returned by constant generation using a known lookup. This
+uses uniqueness of a map lookup, not uniqueness of typing. -/
+theorem HasType.const_typeConvChain_of_lookup (hO : Ordered env)
+    (hΓ : OnCtx Γ (env.IsType U)) (hci : env.constants c = some ci)
+    (H : env.HasType U Γ (.const c ls) V) :
+    (∀ l ∈ ls, l.WF U) ∧ ls.length = ci.uvars ∧
+      TypeConvChain env U Γ (ci.type.instL ls) V := by
+  obtain ⟨ci', hci', hls, hlen, hchain⟩ := H.const_typeConvChain hO hΓ
+  cases Option.some.inj (hci'.symm.trans hci)
+  exact ⟨hls, hlen, hchain⟩
+
 end Lean4Lean.VEnv
