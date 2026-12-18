@@ -1038,6 +1038,47 @@ theorem Ctx.SubstEq.wf (W : Ctx.SubstEq env U Γ₀ σ σ' Γ) : OnCtx Γ (env.I
   | nil => trivial
   | cons _ hA _ ih => exact ⟨ih, _, hA⟩
 
+/-- Reconstruct a simultaneous-substitution certificate from its action on source variables.
+Only the source context must be well formed; the target context is unrestricted. -/
+theorem Ctx.SubstEq.of_lookup (hΓ : OnCtx Γ (env.IsType U))
+    (h : ∀ {i A}, Lookup Γ i A → env.IsDefEq U Γ₀ (σ i) (σ' i) (A.subst σ)) :
+    Ctx.SubstEq env U Γ₀ σ σ' Γ := by
+  induction Γ generalizing σ σ' with
+  | nil => exact .nil
+  | cons A Γ ih =>
+    obtain ⟨hΓ, u, hA⟩ := hΓ
+    refine .cons (ih hΓ ?_) hA ?_
+    · intro i B hB
+      have := h hB.succ
+      rwa [lift_subst] at this
+    · have := h (Lookup.zero (Γ := Γ) (ty := A))
+      rwa [lift_subst] at this
+
+/-- A simultaneous substitution is exactly a well-formed source context together with
+pointwise typed definitional equality on all source lookups. -/
+theorem Ctx.SubstEq.lookup_iff :
+    Ctx.SubstEq env U Γ₀ σ σ' Γ ↔ OnCtx Γ (env.IsType U) ∧
+      ∀ {i A}, Lookup Γ i A → env.IsDefEq U Γ₀ (σ i) (σ' i) (A.subst σ) :=
+  ⟨fun W => ⟨W.wf, fun h => W.lookup h⟩, fun ⟨hΓ, h⟩ => .of_lookup hΓ h⟩
+
+variable! (henv : Ordered env) in
+/-- A certificate only depends on substitution values within the source context. -/
+theorem Ctx.SubstEq.congr (W : Ctx.SubstEq env U Γ₀ σ σ' Γ)
+    (hσ : ∀ i < Γ.length, σ i = τ i) (hσ' : ∀ i < Γ.length, σ' i = τ' i) :
+    Ctx.SubstEq env U Γ₀ τ τ' Γ := by
+  induction W generalizing τ τ' with
+  | nil => exact .nil
+  | @cons Γ A u σ σ' W hA hhead ih =>
+    refine .cons (ih (fun i hi => hσ (i+1) (Nat.succ_lt_succ hi))
+      (fun i hi => hσ' (i+1) (Nat.succ_lt_succ hi))) hA ?_
+    have htail : A.subst σ.tail = A.subst τ.tail := by
+      apply (hA.closedN henv (CtxWF.closed henv W.wf)).subst_congr
+      intro i hi
+      exact hσ (i+1) (Nat.succ_lt_succ hi)
+    change env.IsDefEq U Γ₀ (τ 0) (τ' 0) (A.subst τ.tail)
+    rw [← hσ 0 (Nat.zero_lt_succ _), ← hσ' 0 (Nat.zero_lt_succ _), ← htail]
+    exact hhead
+
 variable! (henv : Ordered env) in
 /-- The identity substitution, which `nil` no longer pins: an induction on the context. -/
 theorem Ctx.SubstEq.id : ∀ {Γ}, OnCtx Γ (env.IsType U) → Ctx.SubstEq env U Γ .id .id Γ

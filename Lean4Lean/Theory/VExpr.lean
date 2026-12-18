@@ -930,6 +930,19 @@ theorem Subst.Fixes.lift {σ : Subst} (H : σ.Fixes n) : σ.lift.Fixes (n + 1) :
   | 0, _ => rfl
   | n+1, h => by simp [Subst.lift, H _ (Nat.lt_of_succ_lt_succ h), VExpr.lift, VExpr.liftN]
 
+/-- Substitution on a locally closed expression only depends on its in-scope variables. -/
+theorem ClosedN.subst_congr {e : VExpr} (self : ClosedN e k)
+    (h : ∀ i < k, σ i = τ i) : e.subst σ = e.subst τ := by
+  induction e generalizing k σ τ with (simp [ClosedN] at self; simp [VExpr.subst])
+  | bvar i => exact h i self
+  | app _ _ ih1 ih2 => exact ⟨ih1 self.1 h, ih2 self.2 h⟩
+  | lam _ _ ih1 ih2 | forallE _ _ ih1 ih2 =>
+    refine ⟨ih1 self.1 h, ih2 self.2 ?_⟩
+    intro i hi
+    cases i with
+    | zero => rfl
+    | succ i => simp [Subst.lift, h i (Nat.lt_of_succ_lt_succ hi)]
+
 theorem ClosedN.subst_eq {e : VExpr} (self : ClosedN e k) (h : σ.Fixes k) : e.subst σ = e := by
   induction e generalizing k σ with (simp [ClosedN] at self; simp [*, VExpr.subst])
   | bvar i => exact h _ self
