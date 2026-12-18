@@ -2,6 +2,9 @@ import Lean4Lean.Theory.Typing.ParallelReductionSimultaneous
 import Lean4Lean.Theory.Typing.ParallelReductionMonotonicity
 import Lean4Lean.Theory.Typing.ParallelReductionRenaming
 import Lean4Lean.Theory.Typing.ParallelReduction
+import Lean4Lean.Theory.Typing.CompleteReductionTotal
+import Lean4Lean.Theory.Typing.CompleteReductionContext
+import Lean4Lean.Theory.Typing.ParallelReductionContext
 import Lean4Lean.Theory.Typing.Pattern
 import Lean4Lean.Theory.Typing.Strong
 import Lean4Lean.Theory.Typing.PatternTypedCongruence
@@ -458,22 +461,8 @@ theorem NormalEq.apply_pat
 
 set_option hygiene false
 local notation:65 Γ " ⊢ " e1 " ≫ " e2:36 => ParRed env univs Pat Γ e1 e2
-local notation:65 Γ " ⊢ " e1 " ⋙ " e2:36 => CParRed Γ e1 e2
+local notation:65 Γ " ⊢ " e1 " ⋙ " e2:36 => CParRed env univs Pat Γ e1 e2
 
-def NonNeutral (Γ : List VExpr) (e : VExpr) : Prop :=
-  (∃ A e₁ e₂, e = .app (.lam A e₁) e₂) ∨
-  (∃ p r m1 m2, Pat p r ∧ p.Matches e m1 m2 ∧ r.2.OK (IsDefEqU env univs Γ) m1 m2)
-
-inductive CParRed : List VExpr → VExpr → VExpr → Prop where
-  | bvar : Γ ⊢ .bvar i ⋙ .bvar i
-  | sort : Γ ⊢ .sort u ⋙ .sort u
-  | const : ¬NonNeutral Γ (.const c ls) → Γ ⊢ .const c ls ⋙ .const c ls
-  | app : ¬NonNeutral Γ (.app f a) → Γ ⊢ f ⋙ f' → Γ ⊢ a ⋙ a' → Γ ⊢ .app f a ⋙ .app f' a'
-  | lam : Γ ⊢ A ⋙ A' → A::Γ ⊢ body ⋙ body' → Γ ⊢ .lam A body ⋙ .lam A' body'
-  | forallE : Γ ⊢ A ⋙ A' → A::Γ ⊢ B ⋙ B' → Γ ⊢ .forallE A B ⋙ .forallE A' B'
-  | beta : A::Γ ⊢ e₁ ⋙ e₁' → Γ ⊢ e₂ ⋙ e₂' → Γ ⊢ .app (.lam A e₁) e₂ ⋙ e₁'.inst e₂'
-  | extra : Pat p r → p.Matches e m1 m2 → r.2.OK (IsDefEqU env univs Γ) m1 m2 →
-    (∀ a, Γ ⊢ m2 a ⋙ m2' a) → Γ ⊢ e ⋙ r.1.apply m1 m2'
 
 theorem ParRed.weakN (W : Ctx.LiftN n k Γ Γ') (H : Γ ⊢ e1 ≫ e2) :
     Γ' ⊢ e1.liftN n k ≫ e2.liftN n k := H.weakN_of_ordered henv W
@@ -513,29 +502,12 @@ variable! (hΓ : OnCtx Γ (IsType env univs)) in
 theorem ParRed.hasType (H : Γ ⊢ e ≫ e') (he : Γ ⊢ e : A) : Γ ⊢ e' : A :=
   (H.defeq hΓ he).hasType.2
 
+set_option linter.unusedVariables false in
+set_option linter.unusedSectionVars false in
 variable! (hΓ₀ : OnCtx Γ₀ (IsType env univs)) in
 theorem ParRed.defeqDFC (W : IsDefEqCtx env univs Γ₀ Γ₁ Γ₂)
-    (h : Γ₁ ⊢ e1 : A) (H : Γ₁ ⊢ e1 ≫ e2) : Γ₂ ⊢ e1 ≫ e2 := by
-  induction H generalizing Γ₂ A with
-  | bvar => exact .bvar
-  | sort => exact .sort
-  | const => exact .const
-  | app _ _ ih1 ih2 =>
-    have ⟨_, _, hf, ha⟩ := h.app_inv henv (W.isType' hΓ₀)
-    exact .app (ih1 W hf) (ih2 W ha)
-  | lam _ _ ih1 ih2 =>
-    have ⟨⟨_, hA⟩, _, he⟩ := h.lam_inv henv (W.isType' hΓ₀)
-    exact .lam (ih1 W hA) (ih2 (W.succ hA) he)
-  | forallE _ _ ih1 ih2 =>
-    have ⟨⟨_, hA⟩, _, hB⟩ := h.forallE_inv henv
-    exact .forallE (ih1 W hA) (ih2 (W.succ hA) hB)
-  | beta _ _ ih1 ih2 =>
-    have ⟨_, _, hf, ha⟩ := h.app_inv henv (W.isType' hΓ₀)
-    have ⟨⟨_, hA⟩, _, hb⟩ := hf.lam_inv henv (W.isType' hΓ₀)
-    exact .beta (ih1 (W.succ hA) hb) (ih2 W ha)
-  | @extra p r e m1 m2 Γ m2' h1 h2 h3 _ ih =>
-    exact .extra h1 h2 (h3.map fun a b h => h.defeqDFC henv W) fun a =>
-      let ⟨_, h⟩ := h2.hasType (W.isType' hΓ₀) h a; ih a W h
+    (h : Γ₁ ⊢ e1 : A) (H : Γ₁ ⊢ e1 ≫ e2) : Γ₂ ⊢ e1 ≫ e2 :=
+  H.defeqDFC_of_ordered henv W
 
 theorem ParRed.apply_pat {p : Pattern} (r : p.RHS) {m1 m2 m3}
     (H : ∀ a, Γ ⊢ m2 a ≫ m3 a) : Γ ⊢ r.apply m1 m2 ≫ r.apply m1 m3 := by
@@ -640,65 +612,11 @@ theorem ParRed.weakN_inv (W : Ctx.LiftN n k Γ Γ')
       have ⟨_, _, b1, b2, b3, b4⟩ := ih2 (h4 <| .inr ·) (ih <| .inr ·) ha rfl
       exact ⟨_, Sum.rec _ _, .app a1 b1, Sum.rec a2 b2, Sum.rec a3 b3, Sum.rec a4 b4⟩
 
-theorem CParRed.toParRed (H : Γ ⊢ e ⋙ e') : Γ ⊢ e ≫ e' := by
-  induction H with
-  | bvar => exact .bvar
-  | sort => exact .sort
-  | const => exact .const
-  | app _ _ _ ih1 ih2 => exact .app ih1 ih2
-  | lam _ _ ih1 ih2 => exact .lam ih1 ih2
-  | forallE _ _ ih1 ih2 => exact .forallE ih1 ih2
-  | beta _ _ ih1 ih2 => exact .beta ih1 ih2
-  | extra h1 h2 h3 _ ih3 => exact .extra h1 h2 h3 ih3
-
+set_option linter.unusedVariables false in
+set_option linter.unusedSectionVars false in
 variable! (hΓ : OnCtx Γ (IsType env univs)) in
-theorem CParRed.exists (H : Γ ⊢ e : A) : ∃ e', Γ ⊢ e ⋙ e' := by
-  induction e using VExpr.brecOn generalizing Γ A with | _ e e_ih => ?_
-  revert e_ih; change let motive := ?_; ∀ _: e.below (motive := motive), _; intro motive e_ih
-  have neut {e} (H' : Γ ⊢ e : A) (e_ih : e.below (motive := motive)) :
-      NonNeutral Γ e → ∃ e', Γ ⊢ e ⋙ e' := by
-    rintro (⟨A, e, a, rfl⟩ | ⟨p, r, m1, m2, h1, hp2, hp3⟩)
-    · have ⟨_, _, hf, ha⟩ := H'.app_inv henv hΓ
-      have ⟨⟨_, hA⟩, _, he⟩ := hf.lam_inv henv hΓ
-      have ⟨_, he⟩ := e_ih.1.2.2.1 (by exact ⟨hΓ, _, hA⟩) he
-      have ⟨_, ha⟩ := e_ih.2.1 hΓ ha
-      exact ⟨_, .beta he ha⟩
-    · suffices ∃ m3 : p.Path → VExpr, ∀ a, Γ ⊢ m2 a ⋙ m3 a from
-        let ⟨_, h3⟩ := this; ⟨_, .extra h1 hp2 hp3 h3⟩
-      clear H r h1 hp3
-      induction p generalizing e m1 A with
-      | const => exact ⟨nofun, nofun⟩
-      | app f a ih1 ih2 =>
-        let .app hm1 hm2 := hp2
-        have ⟨_, _, H1, H2⟩ := H'.app_inv henv hΓ
-        have ⟨m2l, hl⟩ := ih1 H1 e_ih.1.2 _ _ hm1
-        have ⟨m2r, hr⟩ := ih2 H2 e_ih.2.2 _ _ hm2
-        exact ⟨Sum.elim m2l m2r, Sum.rec hl hr⟩
-      | var _ ih =>
-        let .var hm1 := hp2
-        have ⟨_, _, H1, H2⟩ := H'.app_inv henv hΓ
-        have ⟨m2l, hl⟩ := ih H1 e_ih.1.2 _ _ hm1
-        have ⟨e', hs⟩ := e_ih.2.1 hΓ H2
-        exact ⟨Option.rec e' m2l, Option.rec hs hl⟩
-  cases e with
-  | bvar i => exact ⟨_, .bvar⟩
-  | sort => exact ⟨_, .sort⟩
-  | const n ls => exact Classical.byCases (neut H e_ih) fun hn => ⟨_, .const hn⟩
-  | app ih1 ih2 =>
-    have ⟨_, _, hf, ha⟩ := H.app_inv henv hΓ
-    have ⟨_, h1⟩ := e_ih.1.1 hΓ hf
-    have ⟨_, h2⟩ := e_ih.2.1 hΓ ha
-    exact Classical.byCases (neut H e_ih) fun hn => ⟨_, .app hn h1 h2⟩
-  | lam ih1 ih2 =>
-    have ⟨⟨_, hA⟩, _, he⟩ := H.lam_inv henv hΓ
-    have ⟨_, h1⟩ := e_ih.1.1 hΓ hA
-    have ⟨_, h2⟩ := e_ih.2.1 (by exact ⟨hΓ, _, hA⟩) he
-    exact ⟨_, .lam h1 h2⟩
-  | forallE ih1 ih2 =>
-    have ⟨⟨_, hA⟩, _, hB⟩ := H.forallE_inv henv
-    have ⟨_, h1⟩ := e_ih.1.1 hΓ hA
-    have ⟨_, h2⟩ := e_ih.2.1 (by exact ⟨hΓ, _, hA⟩) hB
-    exact ⟨_, .forallE h1 h2⟩
+theorem CParRed.exists (H : Γ ⊢ e : A) : ∃ e', Γ ⊢ e ⋙ e' :=
+  CParRed.exists_of_expr env univs Pat Γ e
 
 variable! (hΓ : OnCtx Γ (IsType env univs)) in
 theorem ParRed.triangle (H1 : Γ ⊢ e : A) (H : Γ ⊢ e ≫ e') (H2 : Γ ⊢ e ⋙ o) :
@@ -873,12 +791,12 @@ theorem ParRedS.defeq (H : Γ ⊢ e ≫* e') (h : Γ ⊢ e : A) : Γ ⊢ e ≡ e
   | rfl => exact h
   | tail h1 h2 ih => exact ih.trans (h2.defeq hΓ (hasType hΓ h1 h))
 
+set_option linter.unusedVariables false in
+set_option linter.unusedSectionVars false in
 variable! (hΓ : OnCtx Γ₀ (IsType env univs)) in
 theorem ParRedS.defeqDFC (W : IsDefEqCtx env univs Γ₀ Γ₁ Γ₂)
-    (h : Γ₁ ⊢ e1 : A) (H : Γ₁ ⊢ e1 ≫* e2) : Γ₂ ⊢ e1 ≫* e2 := by
-  induction H with
-  | rfl => exact .rfl
-  | tail h1 h2 ih => refine .tail ih (h2.defeqDFC hΓ W (hasType (W.isType' hΓ) h1 h))
+    (h : Γ₁ ⊢ e1 : A) (H : Γ₁ ⊢ e1 ≫* e2) : Γ₂ ⊢ e1 ≫* e2 :=
+  H.defeqDFC_of_ordered henv W
 
 set_option linter.unusedSectionVars false in
 variable! (hΓ : OnCtx Γ (IsType env univs)) in
