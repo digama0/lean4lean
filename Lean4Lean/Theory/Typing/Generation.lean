@@ -1,20 +1,27 @@
-import Lean4Lean.Theory.Typing.Strong
+import Lean4Lean.Theory.Typing.TypeConversion
 
 namespace Lean4Lean.VEnv
 
 variable {env : VEnv} {U : Nat}
+
+/-- Strip a typing derivation's outer conversion rules while retaining their finite
+chain of typed type conversions. The universes of the edges need not agree. -/
+theorem HasTypeStrong.to_core_chain (H : env.HasTypeStrong U Γ e A true) :
+    ∃ B, env.HasTypeStrong U Γ e B false ∧ TypeConvChain env U Γ B A := by
+  generalize hb : true = b at H
+  induction H with cases hb
+  | base h => exact ⟨_, h, .rfl⟩
+  | defeq _ hAB _ _ _ _ _ ih =>
+    obtain ⟨_, hcore, hchain⟩ := ih rfl
+    exact ⟨_, hcore, .tail hchain ⟨_, hAB.defeq⟩⟩
 
 /-- Strip a typing derivation's outer conversion rules while retaining a conversion
 that acts on arbitrary typed equalities at the structural type. -/
 theorem HasTypeStrong.to_core_eq (H : env.HasTypeStrong U Γ e A true) :
     ∃ B, env.HasTypeStrong U Γ e B false ∧
       ∀ {e₁ e₂}, env.IsDefEq U Γ e₁ e₂ B → env.IsDefEq U Γ e₁ e₂ A := by
-  generalize hb : true = b at H
-  induction H with cases hb
-  | base h => exact ⟨_, h, fun h => h⟩
-  | defeq _ hAB _ _ _ _ _ ih =>
-    obtain ⟨_, hcore, hcast⟩ := ih rfl
-    exact ⟨_, hcore, fun h => .defeqDF hAB.defeq (hcast h)⟩
+  obtain ⟨_, hcore, hchain⟩ := H.to_core_chain
+  exact ⟨_, hcore, fun h => hchain.convert h⟩
 
 /-- Application generation with its original result conversion retained. The generated
 function and argument types support congruence at the requested result type. -/
