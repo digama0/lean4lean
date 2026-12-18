@@ -1165,7 +1165,7 @@ theorem Ctx.SubstEq.symm (W : Ctx.SubstEq env U Γ₀ σ σ' Γ) :
     Ctx.SubstEq env U Γ₀ σ' σ Γ := by
   induction W with
   | nil => exact .nil
-  | @cons σ σ' A Γ u W hA hhead ih =>
+  | @cons Γ A u σ σ' W hA hhead ih =>
     have hAeq := hA.substDF henv W.wf hΓ₀ W
     exact .cons ih hA (.defeqDF hAeq hhead.symm)
 
@@ -1174,6 +1174,20 @@ variable! (henv : Ordered env) (hΓ₀ : OnCtx Γ₀ (env.IsType U)) in
 theorem Ctx.SubstEq.right (W : Ctx.SubstEq env U Γ₀ σ σ' Γ) :
     Ctx.SubstEq env U Γ₀ σ' σ' Γ :=
   (W.symm henv hΓ₀).left
+
+variable! (henv : Ordered env) (hΓ₀ : OnCtx Γ₀ (env.IsType U)) in
+/-- Composition of pointwise definitionally equal substitutions. -/
+theorem Ctx.SubstEq.comp
+    (W₁ : Ctx.SubstEq env U Γ₁ σ σ' Γ₂)
+    (W₂ : Ctx.SubstEq env U Γ₀ τ τ' Γ₁) :
+    Ctx.SubstEq env U Γ₀ (σ.comp τ) (σ'.comp τ') Γ₂ := by
+  induction W₁ with
+  | nil => exact .nil
+  | @cons Γ A u σ σ' W₁ hA hhead ih =>
+    refine .cons ih hA ?_
+    change env.IsDefEq U Γ₀ (σ.head.subst τ) (σ'.head.subst τ')
+      (A.subst (σ.tail.comp τ))
+    simpa only [VExpr.subst_subst] using hhead.substDF henv W₂.wf hΓ₀ W₂
 
 variable! (henv : Ordered env) in
 theorem IsDefEq.subst (W : Ctx.SubstEq env U Γ₀ σ σ Γ)
