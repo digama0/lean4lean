@@ -145,9 +145,46 @@ theorem Lookup.weakN_iff (W : Ctx.LiftN n k Γ Γ') :
   simp [← Lift.liftVar_consN_skipN, ← VExpr.lift'_consN_skipN]
   exact weak'_iff (Ctx.liftN_iff_lift'.1 W)
 
-theorem Lookup.instL : Lookup Γ i A → Lookup (Γ.map (VExpr.instL ls)) i (A.instL ls)
-  | .zero => instL_liftN ▸ .zero
-  | .succ h => instL_liftN ▸ .succ h.instL
+/-- Map a lookup through a transformation which commutes with lifting. -/
+theorem Lookup.map (hf : ∀ A, f A.lift = (f A).lift) :
+    Lookup Γ i A → Lookup (Γ.map f) i (f A)
+  | .zero => (hf _).symm ▸ .zero
+  | .succ h => (hf _).symm ▸ .succ (h.map hf)
+
+/-- Every lookup in a mapped context comes from a lookup in the source context. -/
+theorem Lookup.map_inv (hf : ∀ A, f A.lift = (f A).lift)
+    (H : Lookup (Γ.map f) i A') : ∃ A, Lookup Γ i A ∧ f A = A' := by
+  induction Γ generalizing i A' with
+  | nil => nomatch H
+  | cons B Γ ih =>
+    cases i with
+    | zero =>
+      cases H
+      exact ⟨B.lift, .zero, hf B⟩
+    | succ i =>
+      let .succ H := H
+      let ⟨A, hA, eq⟩ := ih H
+      exact ⟨A.lift, .succ hA, (hf A).trans (congrArg VExpr.lift eq)⟩
+
+/-- Lookup in a mapped context is equivalent to lookup in the source when the
+transformation commutes with lifting and is injective. -/
+theorem Lookup.map_iff (hf : ∀ A, f A.lift = (f A).lift) (hinj : Function.Injective f) :
+    Lookup (Γ.map f) i (f A) ↔ Lookup Γ i A := by
+  constructor
+  · intro H
+    let ⟨B, hB, eq⟩ := H.map_inv hf
+    exact hinj eq ▸ hB
+  · exact fun H => H.map hf
+
+theorem Lookup.instL (H : Lookup Γ i A) :
+    Lookup (Γ.map (VExpr.instL ls)) i (A.instL ls) :=
+  H.map fun _ => instL_liftN
+
+/-- Inversion for a universe-instantiated context lookup. The original type is returned
+existentially because universe instantiation need not be injective. -/
+theorem Lookup.instL_inv
+    (H : Lookup (Γ.map (VExpr.instL ls)) i A') : ∃ A, Lookup Γ i A ∧ A.instL ls = A' :=
+  H.map_inv fun _ => instL_liftN
 
 def OnCtx (Γ : List VExpr) (P : List VExpr → VExpr → Prop) : Prop :=
   match Γ with

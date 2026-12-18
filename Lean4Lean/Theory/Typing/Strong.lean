@@ -1157,6 +1157,24 @@ theorem IsDefEq.substDF (henv : Ordered env)
     env.IsDefEq U Γ₀ (e1.subst σ) (e2.subst σ') (A.subst σ) :=
   ((H.strong henv hΓ).subst henv (.strong henv hΓ) (.strong henv hΓ₀) W).defeq
 
+variable! (henv : Ordered env) (hΓ₀ : OnCtx Γ₀ (env.IsType U)) in
+/-- Pointwise definitional equality of substitutions is symmetric. The result type stored in a
+`SubstEq` is computed with its left substitution, so the head equality must be converted along
+the recursively substituted type equality. -/
+theorem Ctx.SubstEq.symm (W : Ctx.SubstEq env U Γ₀ σ σ' Γ) :
+    Ctx.SubstEq env U Γ₀ σ' σ Γ := by
+  induction W with
+  | nil => exact .nil
+  | @cons σ σ' A Γ u W hA hhead ih =>
+    have hAeq := hA.substDF henv W.wf hΓ₀ W
+    exact .cons ih hA (.defeqDF hAeq hhead.symm)
+
+variable! (henv : Ordered env) (hΓ₀ : OnCtx Γ₀ (env.IsType U)) in
+/-- Diagonal right-projection. -/
+theorem Ctx.SubstEq.right (W : Ctx.SubstEq env U Γ₀ σ σ' Γ) :
+    Ctx.SubstEq env U Γ₀ σ' σ' Γ :=
+  (W.symm henv hΓ₀).left
+
 variable! (henv : Ordered env) in
 theorem IsDefEq.subst (W : Ctx.SubstEq env U Γ₀ σ σ Γ)
     (H : env.IsDefEq U Γ e1 e2 A) (hΓ₀ : OnCtx Γ₀ (env.IsType U) := by trivial) :
