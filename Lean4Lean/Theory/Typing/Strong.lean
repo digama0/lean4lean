@@ -1176,6 +1176,21 @@ theorem Ctx.SubstEq.right (W : Ctx.SubstEq env U Γ₀ σ σ' Γ) :
   (W.symm henv hΓ₀).left
 
 variable! (henv : Ordered env) (hΓ₀ : OnCtx Γ₀ (env.IsType U)) in
+/-- Transitivity of pointwise definitional equality of substitutions. The second head
+judgment is converted back to the type computed by the first substitution. -/
+theorem Ctx.SubstEq.trans
+    (W₁ : Ctx.SubstEq env U Γ₀ σ σ' Γ)
+    (W₂ : Ctx.SubstEq env U Γ₀ σ' σ'' Γ) :
+    Ctx.SubstEq env U Γ₀ σ σ'' Γ := by
+  induction W₁ generalizing σ'' with
+  | nil => exact .nil
+  | @cons Γ A u σ σ' W₁ hA hhead₁ ih =>
+    cases W₂ with
+    | cons W₂ _ hhead₂ =>
+      have hAeq := hA.substDF henv W₁.wf hΓ₀ W₁
+      exact .cons (ih W₂) hA (hhead₁.trans (.defeqDF hAeq.symm hhead₂))
+
+variable! (henv : Ordered env) (hΓ₀ : OnCtx Γ₀ (env.IsType U)) in
 /-- Composition of pointwise definitionally equal substitutions. -/
 theorem Ctx.SubstEq.comp
     (W₁ : Ctx.SubstEq env U Γ₁ σ σ' Γ₂)
