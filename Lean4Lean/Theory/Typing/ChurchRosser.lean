@@ -1,3 +1,6 @@
+import Lean4Lean.Theory.Typing.ParallelReductionSimultaneous
+import Lean4Lean.Theory.Typing.ParallelReductionMonotonicity
+import Lean4Lean.Theory.Typing.ParallelReductionRenaming
 import Lean4Lean.Theory.Typing.ParallelReduction
 import Lean4Lean.Theory.Typing.Pattern
 import Lean4Lean.Theory.Typing.Strong
@@ -62,15 +65,8 @@ theorem IsDefEq.apply_pat
 
 variable! (hΓ : OnCtx Γ (env.IsType univs)) in
 theorem _root_.Lean4Lean.Pattern.Matches.hasType {p : Pattern} {e : VExpr} {m1 m2}
-    (H : p.Matches e m1 m2) (H2 : Γ ⊢ e : V) (a) : ∃ A, Γ ⊢ m2 a : A := by
-  induction H generalizing V with
-  | const => cases a
-  | var _ ih =>
-    have ⟨_, _, hf, ha⟩ := H2.app_inv henv hΓ
-    exact a.rec ⟨_, ha⟩ (ih hf)
-  | app _ _ ih1 ih2 =>
-    have ⟨_, _, hf, ha⟩ := H2.app_inv henv hΓ
-    exact a.rec (ih1 hf) (ih2 ha)
+    (H : p.Matches e m1 m2) (H2 : Γ ⊢ e : V) (a) : ∃ A, Γ ⊢ m2 a : A :=
+  H.hasType_of_ordered henv hΓ H2 a
 
 set_option hygiene false
 local notation:65 Γ " ⊢ " e1 " ≡ₚ " e2:30 => NormalEq Γ e1 e2
@@ -884,51 +880,12 @@ theorem ParRedS.defeqDFC (W : IsDefEqCtx env univs Γ₀ Γ₁ Γ₂)
   | rfl => exact .rfl
   | tail h1 h2 ih => refine .tail ih (h2.defeqDFC hΓ W (hasType (W.isType' hΓ) h1 h))
 
-theorem ParRedS.app (hf : Γ ⊢ f ≫* f') (ha : Γ ⊢ a ≫* a') :
-    Γ ⊢ f.app a ≫* f'.app a' := by
-  have : Γ ⊢ f.app a ≫* f.app a' := by
-    induction ha with
-    | rfl => exact .rfl
-    | tail a1 a2 iha => exact .tail iha (.app .rfl a2)
-  refine this.trans ?_; clear this ha
-  induction hf with
-  | rfl =>  exact .rfl
-  | tail f1 f2 ihf => exact .tail ihf (.app f2 .rfl)
-
-theorem ParRedS.lam (hf : Γ ⊢ A ≫* A') (ha : A::Γ ⊢ body ≫* body') :
-    Γ ⊢ A.lam body ≫* A'.lam body' := by
-  have : Γ ⊢ A.lam body ≫* A.lam body' := by
-    induction ha with
-    | rfl => exact .rfl
-    | tail a1 a2 iha => exact .tail iha (.lam .rfl a2)
-  refine this.trans ?_; clear this ha
-  induction hf with
-  | rfl =>  exact .rfl
-  | tail f1 f2 ihf => exact .tail ihf (.lam f2 .rfl)
-
-theorem ParRedS.forallE (hf : Γ ⊢ A ≫* A') (ha : A::Γ ⊢ body ≫* body') :
-    Γ ⊢ A.forallE body ≫* A'.forallE body' := by
-  have : Γ ⊢ A.forallE body ≫* A.forallE body' := by
-    induction ha with
-    | rfl => exact .rfl
-    | tail a1 a2 iha => exact .tail iha (.forallE .rfl a2)
-  refine this.trans ?_; clear this ha
-  induction hf with
-  | rfl =>  exact .rfl
-  | tail f1 f2 ihf => exact .tail ihf (.forallE f2 .rfl)
-
+set_option linter.unusedSectionVars false in
 variable! (hΓ : OnCtx Γ (IsType env univs)) in
+/-- Compatibility wrapper retaining the original context-WF argument. -/
 theorem ParRedS.inst (Ha : Γ ⊢ a : A)
-    (hf : A :: Γ ⊢ f ≫* f') (ha : Γ ⊢ a ≫* a') : Γ ⊢ f.inst a ≫* f'.inst a' := by
-  have : Γ ⊢ f.inst a ≫* f.inst a' := by
-    induction ha with
-    | rfl => exact .rfl
-    | tail a1 a2 iha => exact .tail iha (.instN a2 (ParRedS.hasType hΓ a1 Ha) .zero .rfl)
-  replace Ha := ha.hasType hΓ Ha
-  refine this.trans ?_; clear this ha
-  induction hf with
-  | rfl =>  exact .rfl
-  | tail _ h ihf => exact .tail ihf (.instN .rfl Ha .zero h)
+    (hf : A :: Γ ⊢ f ≫* f') (ha : Γ ⊢ a ≫* a') : Γ ⊢ f.inst a ≫* f'.inst a' :=
+  ParRedS.inst_of_ordered henv Ha hf ha
 
 theorem ParRedS.weakN (W : Ctx.LiftN n k Γ Γ') (H : Γ ⊢ e ≫* e') :
     Γ' ⊢ e.liftN n k ≫* e'.liftN n k := by
@@ -1119,6 +1076,35 @@ theorem ParRedExt.parRed_beta :
   | _ => cases l.isApp eq
 
 variable! (hΓ : OnCtx Γ (IsType env univs)) in
+/-- A normal equality followed by parallel reduction remains definitionally equal.
+This is the semantic consequence that does not require the reduction to be
+simulated on the left-hand side. -/
+theorem NormalEq.parRed_defeq (H1 : Γ ⊢ e₁ ≡ₚ e₂) (H2 : Γ ⊢ e₂ ≫ e₂') :
+    Γ ⊢ e₁ ≡ e₂' := by
+  have ⟨A, h1⟩ := H1.defeq hΓ
+  exact ⟨A, h1.trans (H2.defeq hΓ h1.hasType.2)⟩
+
+variable! (hΓ : OnCtx Γ (IsType env univs)) in
+/-- The reflexive-transitive version of `NormalEq.parRed_defeq`. -/
+theorem NormalEq.parRedS_defeq (H1 : Γ ⊢ e₁ ≡ₚ e₂) (H2 : Γ ⊢ e₂ ≫* e₂') :
+    Γ ⊢ e₁ ≡ e₂' := by
+  induction H2 generalizing e₁ with
+  | rfl => exact H1.defeq hΓ
+  | tail _ h2 ih =>
+    have semantic := ih H1
+    have ⟨_, semantic'⟩ := semantic
+    exact semantic.trans henv hΓ ((NormalEq.refl semantic'.hasType.2).parRed_defeq hΓ h2)
+
+variable! (hΓ : OnCtx Γ (IsType env univs)) in
+/-- Parallel reduction followed by normal equality remains definitionally equal. -/
+theorem ParRedS.normalEq_defeq (H1 : Γ ⊢ e₁ ≫* e₁')
+    (typed : Γ ⊢ e₁ : A) (H2 : Γ ⊢ e₁' ≡ₚ e₂) :
+    Γ ⊢ e₁ ≡ e₂ := by
+  have ⟨_, h2⟩ := H2.defeq hΓ
+  exact ⟨A, (H1.defeq hΓ typed).trans
+    (IsDefEqU.of_l henv hΓ ⟨_, h2⟩ (H1.hasType hΓ typed))⟩
+
+variable! (hΓ : OnCtx Γ (IsType env univs)) in
 theorem NormalEq.parRed (H1 : Γ ⊢ e₁ ≡ₚ e₂) (H2 : Γ ⊢ e₂ ≫ e₂') :
     ∃ e₁', Γ ⊢ e₁ ≫* e₁' ∧ Γ ⊢ e₁' ≡ₚ e₂' := by
   induction H1 generalizing e₂' with
@@ -1270,7 +1256,7 @@ theorem CRDefEq.refl (H : Γ ⊢ e : A) : Γ ⊢ e ≫≪ e := .normalEq hΓ (.r
 variable! (hΓ : OnCtx Γ (IsType env univs)) in
 theorem CRDefEq.defeq : Γ ⊢ e₁ ≫≪ e₂ → Γ ⊢ e₁ ≡ e₂
   | ⟨⟨_, h1⟩, ⟨_, h2⟩, _, _, h3, h4, h5⟩ =>
-    ⟨_, .trans_l henv hΓ (h3.defeq hΓ h1) <| .transU_r henv hΓ (h5.defeq hΓ) (h4.defeq hΓ h2).symm⟩
+    (h3.normalEq_defeq hΓ h1 h5).trans henv hΓ ⟨_, (h4.defeq hΓ h2).symm⟩
 
 variable! (hΓ : OnCtx Γ (IsType env univs)) in
 theorem CRDefEq.symm : Γ ⊢ e₁ ≫≪ e₂ → Γ ⊢ e₂ ≫≪ e₁
