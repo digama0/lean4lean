@@ -1061,6 +1061,15 @@ theorem Ctx.SubstEq.lookup_iff :
       ∀ {i A}, Lookup Γ i A → env.IsDefEq U Γ₀ (σ i) (σ' i) (A.subst σ) :=
   ⟨fun W => ⟨W.wf, fun h => W.lookup h⟩, fun ⟨hΓ, h⟩ => .of_lookup hΓ h⟩
 
+/-- Restrict a substitution certificate to an embedded, well-formed source context. -/
+theorem Ctx.SubstEq.restrict
+    (W : Ctx.SubstEq env U Γ₀ σ σ' Γ') (hρ : Ctx.Lift' ρ Γ Γ')
+    (hΓ : OnCtx Γ (env.IsType U)) :
+    Ctx.SubstEq env U Γ₀ (σ.lift_l ρ) (σ'.lift_l ρ) Γ := by
+  apply Ctx.SubstEq.of_lookup hΓ
+  intro i A hi
+  simpa only [VExpr.subst_lift', VExpr.Subst.lift_l] using W.lookup (hi.weak' hρ)
+
 variable! (henv : Ordered env) in
 /-- A certificate only depends on substitution values within the source context. -/
 theorem Ctx.SubstEq.congr (W : Ctx.SubstEq env U Γ₀ σ σ' Γ)
