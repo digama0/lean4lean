@@ -1,4 +1,5 @@
 import Lean4Lean.Theory.Typing.ParallelReductionSimultaneous
+import Lean4Lean.Theory.Typing.ParallelReductionFiniteInstantiation
 import Lean4Lean.Theory.Typing.ParallelReductionMonotonicity
 import Lean4Lean.Theory.Typing.ParallelReductionRenaming
 import Lean4Lean.Theory.Typing.ParallelReduction
@@ -14,6 +15,7 @@ import Lean4Lean.Theory.Typing.NormalEqualityRenaming
 import Lean4Lean.Theory.Typing.NormalEqualitySubstitution
 import Lean4Lean.Theory.Typing.NormalEqualityMaps
 import Lean4Lean.Theory.Typing.NormalEqualityPattern
+import Lean4Lean.Theory.Typing.NormalEqualityInstantiation
 
 namespace Lean4Lean
 open Lean4Lean
@@ -140,40 +142,8 @@ theorem NormalEq.instN (W : Ctx.InstN Γ₀ e₀ A₀ k Γ₁ Γ) (H : Γ₁ ⊢
 variable! (hΓ₁ : OnCtx Γ₁ (env.IsType univs)) (h₀ : Γ₀ ⊢ e₀ : A₀) (H' : Γ₀ ⊢ e₀ ≡ₚ e₀') in
 theorem NormalEq.instN_r (W : Ctx.InstN Γ₀ e₀ A₀ k Γ₁ Γ) (H : Γ₁ ⊢ e : A) :
     Γ ⊢ e.inst e₀ k ≡ₚ e.inst e₀' k := by
-  induction e generalizing Γ₁ Γ k A with dsimp [inst]
-  | bvar i =>
-    have ⟨ty, h⟩ := H.bvar_inv henv hΓ₁; clear H hΓ₁
-    induction W generalizing i ty with
-    | zero =>
-      cases h with simp
-      | zero => exact H'
-      | succ h => exact .refl (.bvar h)
-    | succ _ ih =>
-      cases h with simp
-      | zero => exact .refl (.bvar .zero)
-      | succ h => exact (ih _ _ h).weakN .one
-  | sort => exact .refl (.sort (H.sort_inv henv))
-  | const =>
-    let ⟨_, h1, h2, h3⟩ := H.const_inv henv hΓ₁
-    exact .refl (.const h1 h2 h3)
-  | app fn arg ih1 ih2 =>
-    let ⟨_, _, h1, h2⟩ := H.app_inv henv hΓ₁
-    specialize ih1 hΓ₁ W h1; have hf := h1.instN henv W h₀
-    specialize ih2 hΓ₁ W h2; have ha := h2.instN henv W h₀
-    let ⟨hΓ₀, hΓ⟩ := W.wf henv h₀ hΓ₁
-    exact .appDF hf (.defeqU_l henv hΓ (ih1.defeq hΓ) hf) ha
-      (.defeqU_l henv hΓ (ih2.defeq hΓ) ha) ih1 ih2
-  | lam A body ih1 ih2 =>
-    let ⟨⟨_, h1⟩, _, h2⟩ := H.lam_inv henv hΓ₁
-    have hA := h1.instN henv W h₀
-    let ⟨hΓ₀, hΓ⟩ := W.wf henv h₀ hΓ₁
-    exact .lamDF hA (((ih1 hΓ₁ W h1).defeq hΓ).of_l henv hΓ hA)
-      (ih2 (by exact ⟨hΓ₁, _, h1⟩) W.succ h2)
-  | forallE A B ih1 ih2 =>
-    let ⟨⟨_, h1⟩, _, h2⟩ := H.forallE_inv henv
-    have hA := h1.instN henv W h₀
-    exact .forallEDF hA (ih1 hΓ₁ W h1) (h2.instN henv W.succ h₀)
-      (ih2 (by exact ⟨hΓ₁, _, h1⟩) W.succ h2)
+  have hΓ₀ := (W.wf henv h₀ hΓ₁).1
+  exact H.instN_normalEq henv hΓ₁ ((H'.defeq hΓ₀).of_l henv hΓ₀ h₀) W H'
 
 set_option linter.unusedSectionVars false in
 variable! (H₀ : OnCtx Γ₀ (IsType env univs)) in
