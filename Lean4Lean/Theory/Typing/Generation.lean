@@ -39,4 +39,16 @@ theorem HasType.lam_congr_inv (henv : Ordered env) (hΓ : OnCtx Γ (env.IsType U
   let .lam _ _ hA _ hb _ := hcore
   exact ⟨_, _, hA.hasType, hb.hasType, fun hA hb => hcast (.lamDF hA hb)⟩
 
+/-- Dependent-function generation retaining conversion to the original result type.
+Domain and codomain congruence can be combined without a typing-uniqueness premise. -/
+theorem HasType.forallE_congr_inv (henv : Ordered env) (hΓ : OnCtx Γ (env.IsType U))
+    (H : env.HasType U Γ (.forallE A B) V) :
+    ∃ u v, env.HasType U Γ A (.sort u) ∧ env.HasType U (A::Γ) B (.sort v) ∧
+      ∀ {A' B'}, env.IsDefEq U Γ A A' (.sort u) →
+        env.IsDefEq U (A::Γ) B B' (.sort v) →
+        env.IsDefEq U Γ (.forallE A B) (.forallE A' B') V := by
+  obtain ⟨_, hcore, hcast⟩ := ((H.strong henv hΓ).hasType'.1).to_core_eq
+  let .forallE _ _ hA hB := hcore
+  exact ⟨_, _, hA.hasType, hB.hasType, fun hA hB => hcast (.forallEDF hA hB)⟩
+
 end Lean4Lean.VEnv
