@@ -107,4 +107,23 @@ theorem HasType.const_typeConvChain_of_lookup (hO : Ordered env)
   cases Option.some.inj (hci'.symm.trans hci)
   exact ⟨hls, hlen, hchain⟩
 
+/-- Recast equality of sorts at a canonical sort, without typing uniqueness. -/
+theorem IsDefEqU.sort_typeConvChain (hO : Ordered env) (hΓ : OnCtx Γ (env.IsType U))
+    (H : env.IsDefEqU U Γ (.sort u) (.sort v)) :
+    TypeConvChain env U Γ (.sort u) (.sort v) := by
+  obtain ⟨_, H⟩ := H
+  obtain ⟨_, hchain⟩ := H.hasType.1.sort_typeConvChain hO hΓ
+  exact (hchain.symm.convert H).typeConvChain
+
+/-- Equality of dependent function types yields a finite chain at a canonical sort.
+The source domain and codomain retain their own typing universes. -/
+theorem IsDefEqU.forallE_typeConvChain (hO : Ordered env) (hΓ : OnCtx Γ (env.IsType U))
+    (H : env.IsDefEqU U Γ (.forallE A B) (.forallE A' B')) :
+    ∃ u v, env.HasType U Γ A (.sort u) ∧ env.HasType U (A::Γ) B (.sort v) ∧
+      TypeConvChain env U Γ (.forallE A B) (.forallE A' B') := by
+  obtain ⟨_, H⟩ := H
+  obtain ⟨_, hcore, hchain⟩ := ((H.strong hO hΓ).hasType'.1).to_core_chain
+  let .forallE _ _ hA hB := hcore
+  exact ⟨_, _, hA.hasType, hB.hasType, (hchain.symm.convert H).typeConvChain⟩
+
 end Lean4Lean.VEnv

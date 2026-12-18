@@ -35,4 +35,14 @@ theorem TypeConvChain.instL (H : TypeConvChain env U Γ A B)
     obtain ⟨u, h⟩ := h
     exact .tail ih ⟨u.inst ls, h.instL hls⟩
 
+/-- A fixed typed domain lifts each codomain conversion, without aligning edge sorts. -/
+theorem TypeConvChain.forallE_rhs (H : TypeConvChain env U (A::Γ) B B')
+    (hA : env.HasType U Γ A (.sort u)) :
+    TypeConvChain env U Γ (.forallE A B) (.forallE A B') := by
+  induction H with
+  | rfl => exact .rfl
+  | tail _ h ih =>
+    obtain ⟨v, h⟩ := h
+    exact .tail ih ⟨.imax u v, .forallEDF hA h⟩
+
 end Lean4Lean.VEnv
