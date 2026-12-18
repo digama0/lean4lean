@@ -943,6 +943,14 @@ inductive Ctx.SubstEq (env : VEnv) (U : Nat) (Γ₀ : List VExpr) :
     env.IsDefEq U Γ₀ σ.head σ'.head (A.subst σ.tail) →
     Ctx.SubstEq env U Γ₀ σ σ' (A :: Γ)
 
+variable! {env env' : VEnv} (henv : env ≤ env') in
+/-- Environment extension preserves a simultaneous-substitution certificate. -/
+theorem Ctx.SubstEq.mono (W : Ctx.SubstEq env U Γ₀ σ σ' Γ) :
+    Ctx.SubstEq env' U Γ₀ σ σ' Γ := by
+  induction W with
+  | nil => exact .nil
+  | cons _ hA hhead ih => exact .cons ih (hA.mono henv) (hhead.mono henv)
+
 /-- Diagonal left-projection. -/
 theorem Ctx.SubstEq.left (W : Ctx.SubstEq env U Γ₀ σ σ' Γ) : Ctx.SubstEq env U Γ₀ σ σ Γ := by
   induction W with
@@ -974,16 +982,23 @@ theorem Ctx.SubstEq.lookup (W : Ctx.SubstEq env U Γ₀ σ σ' Γ) :
     | @succ Γ'' n ty B h' => rw [lift_subst]; exact ih h'
 
 variable! (henv : Ordered env) in
-/-- Codomain-weakening by one fresh variable. -/
-theorem Ctx.SubstEq.skip (W : Ctx.SubstEq env U Γ₀ σ σ' Γ) :
-    Ctx.SubstEq env U (B :: Γ₀) (σ.lift_r (.skip .refl)) (σ'.lift_r (.skip .refl)) Γ := by
+/-- A context embedding weakens the codomain of a simultaneous-substitution certificate. -/
+theorem Ctx.SubstEq.weak' (W : Ctx.SubstEq env U Γ₀ σ σ' Γ)
+    (L : Ctx.Lift' ρ Γ₀ Γ₁) :
+    Ctx.SubstEq env U Γ₁ (σ.lift_r ρ) (σ'.lift_r ρ) Γ := by
   induction W with
   | nil => exact .nil
-  | @cons _ _ _ _ _ _ hA' hhead ih =>
-    refine .cons (Subst.lift_r_tail ▸ Subst.lift_r_tail ▸ ih) hA' ?_
+  | cons _ hA hhead ih =>
+    refine .cons (Subst.lift_r_tail ▸ Subst.lift_r_tail ▸ ih) hA ?_
     rw [Subst.lift_r_tail]
-    have := hhead.weak' henv (Ctx.Lift'.skip (A := B) .refl)
+    have := hhead.weak' henv L
     rwa [lift'_subst] at this
+
+variable! (henv : Ordered env) in
+/-- Codomain-weakening by one fresh variable. -/
+theorem Ctx.SubstEq.skip (W : Ctx.SubstEq env U Γ₀ σ σ' Γ) :
+    Ctx.SubstEq env U (B :: Γ₀) (σ.lift_r (.skip .refl)) (σ'.lift_r (.skip .refl)) Γ :=
+  W.weak' henv (.skip .refl)
 
 variable! (henv : Ordered env) in
 /-- Extension under a binder. -/
