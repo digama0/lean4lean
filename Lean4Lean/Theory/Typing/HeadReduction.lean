@@ -22,8 +22,8 @@ open Params
 local notation:65 Γ " ⊢ " e " : " A:36 => HasType env univs Γ e A
 local notation:65 Γ " ⊢ " e1 " ≡ " e2:36 " : " A:36 => IsDefEq env univs Γ e1 e2 A
 local notation:65 Γ " ⊢ " e1 " ≡ " e2:36 => IsDefEqU env univs Γ e1 e2
-local notation:65 Γ " ⊢ " e1 " ≫ " e2:36 => ParRed Γ e1 e2
-local notation:65 Γ " ⊢ " e1 " ≫* " e2:36 => ParRedS Γ e1 e2
+local notation:65 Γ " ⊢ " e1 " ≫ " e2:36 => ParRed env univs Pat Γ e1 e2
+local notation:65 Γ " ⊢ " e1 " ≫* " e2:36 => ParRedS env univs Pat Γ e1 e2
 
 omit [Params] in
 theorem Subpattern.varN_const (H : Subpattern p (.varN (.const c) n)) :

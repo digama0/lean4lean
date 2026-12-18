@@ -1,3 +1,4 @@
+import Lean4Lean.Theory.Typing.ParallelReduction
 import Lean4Lean.Theory.Typing.Pattern
 import Lean4Lean.Theory.Typing.Strong
 import Lean4Lean.Theory.Typing.PatternTypedCongruence
@@ -460,19 +461,8 @@ theorem NormalEq.apply_pat
   | var path => exact ih path _ he
 
 set_option hygiene false
-local notation:65 Γ " ⊢ " e1 " ≫ " e2:36 => ParRed Γ e1 e2
+local notation:65 Γ " ⊢ " e1 " ≫ " e2:36 => ParRed env univs Pat Γ e1 e2
 local notation:65 Γ " ⊢ " e1 " ⋙ " e2:36 => CParRed Γ e1 e2
-
-inductive ParRed : List VExpr → VExpr → VExpr → Prop where
-  | bvar : Γ ⊢ .bvar i ≫ .bvar i
-  | sort : Γ ⊢ .sort u ≫ .sort u
-  | const : Γ ⊢ .const c ls ≫ .const c ls
-  | app : Γ ⊢ f ≫ f' → Γ ⊢ a ≫ a' → Γ ⊢ .app f a ≫ .app f' a'
-  | lam : Γ ⊢ A ≫ A' → A::Γ ⊢ body ≫ body' → Γ ⊢ .lam A body ≫ .lam A' body'
-  | forallE : Γ ⊢ A ≫ A' → A::Γ ⊢ B ≫ B' → Γ ⊢ .forallE A B ≫ .forallE A' B'
-  | beta : A::Γ ⊢ e₁ ≫ e₁' → Γ ⊢ e₂ ≫ e₂' → Γ ⊢ .app (.lam A e₁) e₂ ≫ e₁'.inst e₂'
-  | extra : Pat p r → p.Matches e m1 m2 → r.2.OK (IsDefEqU env univs Γ) m1 m2 →
-    (∀ a, Γ ⊢ m2 a ≫ m2' a) → Γ ⊢ e ≫ r.1.apply m1 m2'
 
 def NonNeutral (Γ : List VExpr) (e : VExpr) : Prop :=
   (∃ A e₁ e₂, e = .app (.lam A e₁) e₂) ∨
@@ -489,54 +479,13 @@ inductive CParRed : List VExpr → VExpr → VExpr → Prop where
   | extra : Pat p r → p.Matches e m1 m2 → r.2.OK (IsDefEqU env univs Γ) m1 m2 →
     (∀ a, Γ ⊢ m2 a ⋙ m2' a) → Γ ⊢ e ⋙ r.1.apply m1 m2'
 
-protected theorem ParRed.rfl : ∀ {e}, Γ ⊢ e ≫ e
-  | .bvar .. => .bvar
-  | .sort .. => .sort
-  | .const .. => .const
-  | .app .. => .app ParRed.rfl ParRed.rfl
-  | .lam .. => .lam ParRed.rfl ParRed.rfl
-  | .forallE .. => .forallE ParRed.rfl ParRed.rfl
-
 theorem ParRed.weakN (W : Ctx.LiftN n k Γ Γ') (H : Γ ⊢ e1 ≫ e2) :
-    Γ' ⊢ e1.liftN n k ≫ e2.liftN n k := by
-  induction H generalizing k Γ' with
-  | bvar | sort | const => exact .rfl
-  | app _ _ ih1 ih2 => exact .app (ih1 W) (ih2 W)
-  | lam _ _ ih1 ih2 => exact .lam (ih1 W) (ih2 W.succ)
-  | forallE _ _ ih1 ih2 => exact .forallE (ih1 W) (ih2 W.succ)
-  | beta _ _ ih1 ih2 =>
-    simp [liftN, liftN_inst_hi]
-    exact .beta (ih1 W.succ) (ih2 W)
-  | extra h1 h2 h3 _ ih =>
-    rw [Pattern.RHS.liftN_apply]
-    refine .extra h1 (Pattern.matches_liftN.2 ⟨_, h2, funext_iff.1 rfl⟩)
-      (h3.weakN W) (fun a => ih _ W)
+    Γ' ⊢ e1.liftN n k ≫ e2.liftN n k := H.weakN_of_ordered henv W
 
 variable! (H₀ : Γ₀ ⊢ a1 ≫ a2) (H₀' : Γ₀ ⊢ a1 : A₀) in
 theorem ParRed.instN (W : Ctx.InstN Γ₀ a1 A₀ k Γ₁ Γ)
-    (H : Γ₁ ⊢ e1 ≫ e2) : Γ ⊢ e1.inst a1 k ≫ e2.inst a2 k := by
-  induction H generalizing Γ k with
-  | @bvar _ i =>
-    dsimp [inst]
-    induction W generalizing i with
-    | zero =>
-      cases i with simp
-      | zero => exact H₀
-      | succ h => exact .rfl
-    | succ _ ih =>
-      cases i with simp
-      | zero => exact .rfl
-      | succ h => exact ih.weakN .one
-  | sort | const => exact .rfl
-  | app _ _ ih1 ih2 => exact .app (ih1 W) (ih2 W)
-  | lam _ _ ih1 ih2 => exact .lam (ih1 W) (ih2 W.succ)
-  | forallE _ _ ih1 ih2 => exact .forallE (ih1 W) (ih2 W.succ)
-  | beta _ _ ih1 ih2 =>
-    simp [inst, inst0_inst_hi]
-    exact .beta (ih1 W.succ) (ih2 W)
-  | extra h1 h2 h3 _ ih =>
-    rw [Pattern.RHS.instN_apply]
-    exact .extra h1 (Pattern.matches_instN h2) (h3.instN W H₀') (fun a => ih _ W)
+    (H : Γ₁ ⊢ e1 ≫ e2) : Γ ⊢ e1.inst a1 k ≫ e2.inst a2 k :=
+  ParRed.instN_of_ordered henv H₀ H₀' W H
 
 variable! (hΓ : OnCtx Γ (IsType env univs)) in
 theorem ParRed.defeq (H : Γ ⊢ e ≫ e') (he : Γ ⊢ e : A) : Γ ⊢ e ≡ e' : A := by
@@ -914,8 +863,7 @@ theorem ParRed.church_rosser (H : Γ ⊢ e : A)
   let ⟨_, r1, r2⟩ := H2.triangle hΓ H h'
   exact ⟨_, _, l1, r1, l2.trans hΓ (r2.symm hΓ)⟩
 
-def ParRedS (Γ : List VExpr) : VExpr → VExpr → Prop := ReflTransGen (ParRed Γ)
-local notation:65 Γ " ⊢ " e1 " ≫* " e2:36 => ParRedS Γ e1 e2
+local notation:65 Γ " ⊢ " e1 " ≫* " e2:36 => ParRedS env univs Pat Γ e1 e2
 
 variable! (hΓ : OnCtx Γ (IsType env univs)) in
 theorem ParRedS.hasType (H : Γ ⊢ e ≫* e') : Γ ⊢ e : A → Γ ⊢ e' : A := by
