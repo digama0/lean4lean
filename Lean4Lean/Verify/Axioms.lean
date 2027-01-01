@@ -1,4 +1,5 @@
 import Batteries.Tactic.OpenPrivate
+import Std.Data.DTreeMap.Internal.WF.Lemmas
 import Lean4Lean.Std.Basic
 import Lean4Lean.Std.NodupKeys
 
@@ -7,12 +8,22 @@ namespace Std.TreeMap
 variable {α : Type u} {β : Type v} {cmp : α → α → Ordering} {t : TreeMap α β cmp}
 
 /-- https://github.com/leanprover/lean4/issues/12798 -/
-axiom all_eq_all_toList {p : α → β → Bool} :
-    t.all p = t.toList.all fun a => p a.1 a.2
+theorem all_eq_all_toList {p : α → β → Bool} :
+    t.all p = t.toList.all fun a => p a.1 a.2 := by
+  simp only [all, toList, DTreeMap.all, DTreeMap.Const.toList,
+    DTreeMap.Internal.Impl.all_eq_all_toListModel,
+    DTreeMap.Internal.Impl.Const.toList_eq_toListModel_map,
+    List.all_map, Function.comp_def]
 
 /-- https://github.com/leanprover/lean4/issues/12798 -/
-axiom any_eq_any_toList {p : α → β → Bool} :
-    t.any p = t.toList.any fun a => p a.1 a.2
+theorem any_eq_any_toList {p : α → β → Bool} :
+    t.any p = t.toList.any fun a => p a.1 a.2 := by
+  simp [any, DTreeMap.any, DTreeMap.Internal.Impl.any, ForIn.forIn, Id.run_bind, toList,
+    DTreeMap.Const.toList, DTreeMap.Internal.Impl.Const.toList_eq_toListModel_map,
+    List.any_map, Function.comp_def, DTreeMap.Internal.Impl.forIn_eq_forIn_toListModel]
+  induction t.inner.inner.toListModel with
+  | nil => rfl
+  | cons hd tl ih => cases h : p hd.1 hd.2 <;> simp [h, ih]
 
 end Std.TreeMap
 
@@ -290,17 +301,6 @@ using `mkData_eq` and friends, but this has not been done yet -/
 
 /-- This is because the `BEq` instance is implemented in C++ -/
 @[instance] axiom instLawfulBEqLevel : LawfulBEq Level
-
-@[inline] private def mkIMaxCore (u v : Level) (elseK : Unit → Level) : Level :=
-  if v.isNeverZero then mkLevelMax' u v
-  else if v.isZero then v
-  else if u.isZero || u matches .succ .zero then v
-  else if u == v then u
-  else elseK ()
-
-open private mkLevelIMaxCore from Lean.Level in
-/-- Workaround for https://github.com/leanprover/lean4/pull/7631#issuecomment-3289800246 -/
-@[simp] axiom mkLevelIMaxCore_eq (e : Expr) (n : Nat) : mkLevelIMaxCore = mkIMaxCore
 
 end Level
 
